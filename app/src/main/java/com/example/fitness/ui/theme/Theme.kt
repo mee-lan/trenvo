@@ -12,32 +12,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = White,         // White text/icons on dark
+    onPrimary = Black,       // Black content on white buttons
+    secondary = MediumGray,  // Mid-gray for accents
+    onSecondary = Black,     // Black text/icons on gray
+    background = Black,      // Black background
+    onBackground = White,    // White text on black background
+    surface = DarkGray,      // Dark gray surfaces (cards, bars)
+    onSurface = White        // White text/icons on dark surface
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = Black,         // Black text/icons
+    onPrimary = White,       // White text/icons on black
+    secondary = Gray,        // Gray accents
+    onSecondary = White,     // White text/icons on gray
+    background = White,      // White background
+    onBackground = Black,    // Black text on white background
+    surface = LightGray,     // Light gray surfaces
+    onSurface = Black        // Black text/icons on light surface
 )
 
 @Composable
 fun FitnessTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false, // Dynamic color is available on Android 12+
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -45,7 +44,6 @@ fun FitnessTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
