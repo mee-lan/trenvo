@@ -52,7 +52,10 @@ import com.example.fitness.ui.theme.TinyPadding
 
 
 @Composable
-fun LoginScreen(modifier: Modifier = Modifier) {
+fun LoginScreen(
+    modifier: Modifier = Modifier,
+    onLoginClick: ( )->Unit,
+) {
     Scaffold { paddingValues ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -146,7 +149,7 @@ fun LoginScreen(modifier: Modifier = Modifier) {
             Spacer(modifier.height(MediumPadding))
 
 
-            if (isLogin.value) LoginCard() else SignupCard()
+            if (isLogin.value) LoginCard(onLoginClick = onLoginClick) else SignupCard(onLoginClick=onLoginClick)
 
 
         }
@@ -157,6 +160,7 @@ fun LoginScreen(modifier: Modifier = Modifier) {
 @Composable
 fun LoginCard(
     modifier: Modifier=Modifier,
+    onLoginClick: () -> Unit
 ){
 
     var email by remember { mutableStateOf("")}
@@ -230,7 +234,7 @@ fun LoginCard(
 
             // Sign In Button (Black in dark/light)
             Button(
-                onClick = { /* Handle login */ },
+                onClick = { /* Handle login */ onLoginClick},
                 modifier = Modifier
                     .fillMaxWidth(),
 //                    .height(32.dp),
@@ -265,7 +269,7 @@ fun LoginCard(
 
             // Continue with Google Button
             OutlinedButton(
-                onClick = { /* Handle Google Sign In */ },
+                onClick = { onLoginClick() },
                 modifier = Modifier
                     .fillMaxWidth(),
 //                    .height(32.dp),
@@ -286,7 +290,8 @@ fun LoginCard(
 
 
 @Composable
-fun SignupCard(modifier:Modifier=Modifier){
+fun SignupCard(modifier:Modifier=Modifier,
+               onLoginClick: () -> Unit){
 
         var name by remember { mutableStateOf("")}
         var email by remember { mutableStateOf("")}
@@ -413,8 +418,8 @@ fun SignupCard(modifier:Modifier=Modifier){
                 Spacer(modifier.height(MediumPadding))
 
                 // Continue with Google Button
-                Button(
-                    onClick = { /* Handle Google Sign In */ },
+                OutlinedButton(
+                    onClick = { onLoginClick() },
                     modifier = Modifier
                         .fillMaxWidth(),
 //                        .height(32.dp),
@@ -439,6 +444,6 @@ fun SignupCard(modifier:Modifier=Modifier){
 @Composable
 fun LoginPreview() {
     FitnessTheme {
-        LoginScreen()
+        LoginScreen(onLoginClick = {})
     }
 }

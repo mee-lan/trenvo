@@ -2,7 +2,16 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.gms.google.services)
+
+    id("com.google.dagger.hilt.android")
+    id("com.google.devtools.ksp")
+
+
+
 }
+
+
 
 android {
     namespace = "com.example.fitness"
@@ -37,9 +46,32 @@ android {
     buildFeatures {
         compose = true
     }
+
+
 }
 
 dependencies {
+
+    //dagger hilt
+    implementation("com.google.dagger:hilt-android:2.57.1")
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.firebase.firestore)
+    ksp("com.google.dagger:hilt-android-compiler:2.57.1")
+
+    implementation("androidx.navigation:navigation-compose:2.7.3")
+    implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
+// optional if using Hilt
+
+
+
+    implementation(platform("com.google.firebase:firebase-bom:34.3.0"))
+    implementation("com.google.android.gms:play-services-auth:21.4.0")
+
+    //coil image
+    implementation("io.coil-kt:coil-compose:2.4.0")
+
+    //extended icons
+    implementation("androidx.compose.material:material-icons-extended:1.6.0")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -49,6 +81,11 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.protolite.well.known.types)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
