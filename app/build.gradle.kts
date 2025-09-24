@@ -52,10 +52,16 @@ android {
 
 dependencies {
 
+    //room database
+    implementation("androidx.room:room-runtime:2.8.0")
+    ksp("androidx.room:room-compiler:2.8.0")
+    implementation("androidx.room:room-ktx:2.8.0")
+
     //dagger hilt
     implementation("com.google.dagger:hilt-android:2.57.1")
     implementation(libs.androidx.navigation.compose)
     implementation(libs.firebase.firestore)
+    implementation(libs.androidx.animation)
     ksp("com.google.dagger:hilt-android-compiler:2.57.1")
 
     implementation("androidx.navigation:navigation-compose:2.7.3")

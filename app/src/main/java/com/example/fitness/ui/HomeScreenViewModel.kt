@@ -44,6 +44,7 @@ open class HomeScreenViewModel @Inject constructor(
 
 
 
+
     fun loadUser(userId: String) {
         viewModelScope.launch {
             val fetchedUser = repository.getUser()
@@ -53,14 +54,14 @@ open class HomeScreenViewModel @Inject constructor(
 
     }
 
-    fun createWorkout(name: String = "") {
+    suspend fun createWorkout(name: String = "") {
         _currentWorkout.value = Workout(
             name = name,
             exercises = emptyList(),
         )
     }
 
-    fun updateWorkoutName(
+    suspend fun updateWorkoutName(
         workoutName: String
     ) {
         if (_currentWorkout.value == null) {
@@ -183,7 +184,7 @@ open class HomeScreenViewModel @Inject constructor(
     }
 
     fun updateWeight(
-        weight: Int?,
+        weight: Float?,
         exerciseIndex: Int,
         setIndex: Int
     ) {
@@ -194,7 +195,7 @@ open class HomeScreenViewModel @Inject constructor(
                         exercise.copy(
                             sets = exercise.sets.mapIndexed { idx, set ->
                                 if (idx == setIndex) {
-                                    set.copy(weight = weight ?: 0)
+                                    set.copy(weight = weight ?: 0.0f)
                                 } else set
                             }
                         )
@@ -214,7 +215,7 @@ open class HomeScreenViewModel @Inject constructor(
                     if (idx == exerciseIndex) {
                         exercise.copy(
                             sets = exercise.sets.mapIndexed { sIdx, set ->
-                                if (sIdx == setIndex) set.copy(isCompleted = true)
+                                if (sIdx == setIndex) set.copy(isCompleted = !set.isCompleted)
                                 else set
                             }
                         )
@@ -226,6 +227,9 @@ open class HomeScreenViewModel @Inject constructor(
 
     fun startWorkout() {
         //update dateTime to current time
+        _currentWorkout.update { workout ->
+            workout?.copy(hasStarted = true)
+        }
         _currentWorkout.update { workout ->
             workout?.copy(dateTime = com.google.firebase.Timestamp.now())
         }

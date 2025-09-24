@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +70,7 @@ import com.example.fitness.ui.theme.TinySize
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -78,10 +79,14 @@ fun HomeScreen(
     navController: NavController
 ) {
     val userState = viewModel.user.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
     HomeScreenContent(
         user = userState.value,
         onStartNewWorkoutClick = {
-            viewModel.createWorkout()
+
+            coroutineScope.launch {
+                viewModel.createWorkout()
+            }
             navController.navigate(
                 route = "workout_select",
                 navOptions = NavOptions.Builder().setLaunchSingleTop(true).build()

@@ -5,12 +5,13 @@ import com.google.firebase.Timestamp
 data class Workout(
     val name: String = "",
     val exercises: List<Exercise> = emptyList(),
+    val hasStarted: Boolean=false,
     val dateTime: Timestamp = Timestamp.now(), // store as timestamp
 
 )
 
 data class Exercise(
-    val id: Int = 0,
+    val index: Int = 0,
     val name: String = "",
     val type: String = "",
     val noOfSets: Int = 3,
@@ -22,6 +23,6 @@ data class Exercise(
 data class WorkoutSet(
     val setNumber: Int = 0,
     val reps: Int = 0,
-    val weight: Int =0,
+    val weight: Float =0.0f,
     val isCompleted:Boolean = false
 )

@@ -1,9 +1,12 @@
 package com.example.fitness.ui.screens
 
 import android.annotation.SuppressLint
+import android.graphics.Color.alpha
 import android.util.Log
 import android.widget.ProgressBar
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,10 +30,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +76,7 @@ import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.data.exercises
+import com.example.fitness.ui.theme.ExtraLargePadding
 import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.Gray
@@ -132,6 +138,9 @@ fun ActiveWorkoutScreen(
         completedSets = completedSets?:0,
         onSetComplete = {setIndex,exerciseIndex->
             viewModel.completeSet(setIndex,exerciseIndex)
+        },
+        onAddNewExercise = {
+            navController.popBackStack()
         }
     )
 
@@ -145,12 +154,13 @@ fun ActiveWorkoutScreenContent(
     onWorkoutComplete: () -> Unit,
     onAddSet : (Int)->Unit,
     onDeleteSet : (Int)->Unit,
-    onUpdateWeight : (Int?,Int,Int)->Unit,
+    onUpdateWeight : (Float?,Int,Int)->Unit,
     onUpdateReps : (Int?,Int,Int)->Unit,
     workout: Workout,
     totalSets:Int,
     completedSets:Int,
-    onSetComplete: (Int,Int)->Unit
+    onSetComplete: (Int,Int)->Unit,
+    onAddNewExercise: ()->Unit
     ) {
     Scaffold(
         topBar = {
@@ -265,8 +275,8 @@ fun ActiveWorkoutScreenContent(
                 )
                 .padding(top = SmallPadding)
                 .fillMaxWidth()
-//                    .wrapContentHeight()
-//                .scrollable()
+//                .animateContentSize(),
+
         ) {
                 itemsIndexed(workout.exercises) {index,item->
                 ActiveWorkoutCard(
@@ -292,6 +302,11 @@ fun ActiveWorkoutScreenContent(
             }
 
             item {
+                AddExerciseButton(
+                    onAddNewExercise = {onAddNewExercise()}
+                )
+                Spacer(Modifier.height(ExtraLargePadding))
+
                 WorkoutCompleteButton(
                     onWorkoutComplete = {}
                 )
@@ -302,8 +317,9 @@ fun ActiveWorkoutScreenContent(
 }
 
 @Composable
-fun WorkoutCompleteButton(
-    onWorkoutComplete : ()->Unit
+fun AddExerciseButton(
+    onAddNewExercise:()-> Unit
+
 ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -315,7 +331,7 @@ fun WorkoutCompleteButton(
             .clip(RoundedCornerShape(TinySize))
             .background(MaterialTheme.colorScheme.primary)
             .clickable {
-                onWorkoutComplete()
+                onAddNewExercise()
             }
 
     ) {
@@ -335,9 +351,53 @@ fun WorkoutCompleteButton(
             )
             Spacer(Modifier.width(SmallPadding))
             Text(
-                "Finish Workout",
+                "Add Exercise",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+
+    }
+}
+
+@Composable
+fun WorkoutCompleteButton(
+    onWorkoutComplete : ()->Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(TinySize))
+            .height(LargeSize)
+//                .size(height = 12.dp, width = 20.dp)
+
+            .clip(RoundedCornerShape(TinySize))
+            .background(MaterialTheme.colorScheme.onPrimary)
+            .clickable {
+                onWorkoutComplete()
+            }
+
+    ) {
+
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(0.5f)
+        ) {
+            Icon(
+                Icons.Filled.DoneAll,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(SmallSize)
+//                    shape=MaterialTheme.shapes.extraLarge
+            )
+            Spacer(Modifier.width(SmallPadding))
+            Text(
+                "Finish Workout",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
@@ -350,7 +410,7 @@ fun ActiveWorkoutCard(
     onAddSet: () -> Unit,
     onDeleteSet: ()-> Unit,
     onUpdateReps : (Int?,Int)->Unit,
-    onUpdateWeight : (Int?,Int)->Unit,
+    onUpdateWeight : (Float?,Int)->Unit,
     onCompleteSet: (Int)->Unit
 //    sets:Int
 ) {
@@ -434,6 +494,7 @@ fun ActiveWorkoutCard(
             exercise.sets.forEachIndexed { index, set ->
                 ExerciseRow(
                     set=set,
+
                     onDeleteSet = { onDeleteSet() },
                     onUpdateReps = {reps->
                         onUpdateReps(reps,index)
@@ -510,7 +571,7 @@ fun ExerciseRow(
     set: WorkoutSet,
     onDeleteSet : ()-> Unit,
     onUpdateReps : (Int?)->Unit,
-    onUpdateWeight : (Int?)->Unit,
+    onUpdateWeight : (Float?)->Unit,
     onCompleteSet: ()->Unit
 ) {
     var repsText by remember { mutableStateOf(set.reps.toString()) }
@@ -538,6 +599,8 @@ fun ExerciseRow(
                 repsText = newValue
                 onUpdateReps(newValue.toIntOrNull())
             },
+            readOnly = if (set.isCompleted) true else false,
+            shape = MaterialTheme.shapes.large,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = MaterialTheme.typography.bodyMedium,
             colors = TextFieldDefaults.colors(
@@ -552,8 +615,10 @@ fun ExerciseRow(
             value = weightText,
             onValueChange = { newValue ->
                 weightText = newValue
-                onUpdateWeight(newValue.toIntOrNull())
+                onUpdateWeight(newValue.toFloatOrNull())
             },
+            readOnly = if (set.isCompleted) true else false,
+            shape = MaterialTheme.shapes.large,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = MaterialTheme.typography.bodyMedium,
             colors = TextFieldDefaults.colors(
@@ -568,7 +633,11 @@ fun ExerciseRow(
             onClick = {
                 onCompleteSet()
             },
-            modifier = Modifier.weight(0.25f).padding(TinyPadding)
+            modifier = Modifier.weight(0.25f).padding(TinyPadding),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (set.isCompleted) Color.Transparent else MaterialTheme.colorScheme.primary,
+                contentColor = if (set.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+            )
         ) {
             Icon(Icons.Default.Done, contentDescription = null)
         }
@@ -595,6 +664,7 @@ private fun PreviewActiveWorkout() {
             totalSets = 9,
             completedSets = 6,
             onSetComplete = {a,b->},
+            onAddNewExercise = {}
         )
 
     }

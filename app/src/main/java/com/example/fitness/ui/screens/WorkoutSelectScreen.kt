@@ -23,12 +23,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Start
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +48,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +76,7 @@ import com.example.fitness.ui.theme.SmallPadding
 import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
 import com.example.fitness.ui.theme.TinySize
+import kotlinx.coroutines.launch
 
 @Composable
 fun WorkoutSelectScreen(
@@ -83,18 +88,26 @@ fun WorkoutSelectScreen(
     val filteredExercises = viewModel.filteredExercise.collectAsState()
     val isNameEmpty = workoutState.value?.name?.isEmpty() == true
     val isSelectedExercisesEmpty = workoutState.value?.exercises?.isEmpty() == true
+    val coroutineScope= rememberCoroutineScope()
     WorkoutSelectScreenContent(
         onBackButtonClick = {
             navController.popBackStack()
         },
         onStartWorkoutClick = {
-            if (!isNameEmpty) {
-                viewModel.startWorkout()
+            if (!isNameEmpty and !isSelectedExercisesEmpty) {
+
+                // Prevent again restarting the Timer if use accidentally goes back
+                if (workoutState.value?.hasStarted==false) {
+                    viewModel.startWorkout()
+                }
+
                 navController.navigate("active_workout")
             }
         },
         onWorkoutNameChange = { workoutName->
-            viewModel.updateWorkoutName(workoutName)
+            coroutineScope.launch {
+                viewModel.updateWorkoutName(workoutName)
+            }
         },
         workoutName = workoutState.value?.name?: "",
         onAddExercise = {exerciseIndex->
@@ -154,7 +167,7 @@ fun WorkoutSelectScreenContent(
                 actions = {
                     IconButton(onClick = { onStartWorkoutClick() }) {
                         Icon(
-                            imageVector = Icons.Filled.Done,
+                            imageVector = Icons.Filled.Start,
                             contentDescription = "Localized description",
                             tint = if (isNameEmpty or isSelectedExerciseEmpty) Color.Transparent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary
                         )
@@ -243,7 +256,7 @@ fun WorkoutSelectScreenContent(
                     exerciseName = item.name,
                     exerciseType = item.type,
                     onAddExercise = {
-                        onAddExercise(item.id)
+                        onAddExercise(item.index)
                     },
 //                    exerciseIndex = index,
                 )

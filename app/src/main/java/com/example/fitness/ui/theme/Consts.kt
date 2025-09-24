@@ -6,6 +6,8 @@ val MediumPadding = 16.dp
 val SmallPadding = 8.dp
 val LargePadding = 24.dp
 
+val ExtraLargePadding = 32.dp
+
 val TinyPadding = 4.dp
 
 val ExtraTinyPadding = 2.dp

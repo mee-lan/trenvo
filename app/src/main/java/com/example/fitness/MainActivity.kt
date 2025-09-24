@@ -10,6 +10,11 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +37,9 @@ import com.example.fitness.data.Auth
 import com.example.fitness.data.UserRepository
 import com.example.fitness.data.WorkoutRepository
 import com.example.fitness.model.Exercise
+import com.example.fitness.model.User
 import com.example.fitness.model.Workout
+import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.screens.ActiveWorkoutScreen
 import com.example.fitness.ui.screens.HomeScreen
@@ -40,7 +47,9 @@ import com.example.fitness.ui.screens.LoginScreen
 import com.example.fitness.ui.screens.WorkoutSelectScreen
 import com.example.fitness.ui.theme.FitnessTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 
@@ -50,15 +59,60 @@ class MainActivity : ComponentActivity() {
     private lateinit var auth: Auth
     private lateinit var googleSignInLauncher: ActivityResultLauncher<IntentSenderRequest>
 
-    @Inject lateinit var userRepo: UserRepository
+    @Inject
+    lateinit var userRepo: UserRepository
 
-    @Inject lateinit var workoutRepo: WorkoutRepository
+    @Inject
+    lateinit var workoutRepo: WorkoutRepository
 
     val viewmodel: HomeScreenViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        lifecycleScope.launch {
+//
+
+            workoutRepo.addWorkoutLocal(
+                workout = Workout(
+                    name = "Leg Day",
+                    exercises = listOf(
+                        Exercise(
+                            index = 0,
+                            name = "Squats",
+                            type = "Legs",
+                            sets = listOf(
+                                WorkoutSet(
+                                    setNumber = 1, reps = 10, weight = 20.0f
+                                ),
+                                WorkoutSet(
+                                    setNumber = 2, reps = 10, weight = 30.0f
+                                )
+                            ),
+                        ),
+                        Exercise(
+                            index=1,
+                            name = "Lunges",
+                            type = "Legs",
+                            sets = listOf(
+                                WorkoutSet(
+                                    setNumber = 1, reps = 10, weight = 20.0f
+                                ),
+                                WorkoutSet(
+                                    setNumber = 2, reps = 10, weight = 30.0f
+                                )
+                            ),
+                        )
+                    )
+                )
+            )
+
+
+            Log.d("GET WORKOUT", "workout: ${workoutRepo.getWorkoutById(1).toString()} ")
+        }
+
+        Log.d("SAVED USER", "createWorkout: ")
 
 
         auth = Auth(this)
@@ -118,7 +172,6 @@ class MainActivity : ComponentActivity() {
 //                                }
 
 
-
                             }
                         },
 
@@ -153,7 +206,25 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                NavHost(navController = navController, startDestination = "home") {
+                NavHost(
+                    navController = navController,
+                    startDestination = "home",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                    enterTransition = {
+                        slideInHorizontally(initialOffsetX = { 1000 }) + fadeIn()
+                    },
+                    exitTransition = {
+                        slideOutHorizontally(targetOffsetX = { -1000 }) + fadeOut()
+                    },
+                    popEnterTransition = {
+                        slideInHorizontally(initialOffsetX = { -1000 }) + fadeIn()
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(targetOffsetX = { 1000 }) + fadeOut()
+                    }
+                ) {
 
                     composable("login") {
 
@@ -167,7 +238,7 @@ class MainActivity : ComponentActivity() {
                                         println("LOGIN FAILED! ${it.localizedMessage}")
                                         Log.e("LOGIN", "LOGIN FAILED! ${it.localizedMessage}")
                                     },
-                                    )
+                                )
                             }
                         )
 
@@ -177,21 +248,21 @@ class MainActivity : ComponentActivity() {
 
                         HomeScreen(
                             viewModel = viewmodel,
-                            navController=navController
+                            navController = navController
                         )
 
                     }
 
-                    composable(route="workout_select") {
+                    composable(route = "workout_select") {
 
                         WorkoutSelectScreen(
                             viewModel = viewmodel,
-                            navController=navController
+                            navController = navController
                         )
 
                     }
 
-                    composable(route="active_workout") {
+                    composable(route = "active_workout") {
 
                         ActiveWorkoutScreen(
                             viewModel = viewmodel,

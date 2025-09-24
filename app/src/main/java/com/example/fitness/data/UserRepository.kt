@@ -3,6 +3,7 @@ package com.example.fitness.data
 import android.util.Log
 import android.util.Log.e
 import androidx.compose.ui.layout.FirstBaseline
+import com.example.fitness.data.entity.UserEntity
 import com.example.fitness.model.User
 import com.example.fitness.model.UserData
 import com.example.fitness.model.Workout
@@ -17,8 +18,9 @@ import javax.inject.Singleton
 
 @Singleton
 class UserRepository @Inject constructor(
-    private  val auth: FirebaseAuth,
-    private val db: FirebaseFirestore
+    private val auth: FirebaseAuth,
+    private val firebasedb: FirebaseFirestore,
+    private val roomdb: AppDatabase
 ) {
 
     fun getUser(): User {
@@ -29,15 +31,29 @@ class UserRepository @Inject constructor(
             email = snapshot?.email.toString(),
             photoUrl = snapshot?.photoUrl.toString()
         )
-
         return user
+    }
+
+    suspend fun saveUserLocal(user: User){
+        roomdb.userDao().insertUser(user= UserEntity(userId = user.userId, email = user.email, photoUrl = user.photoUrl))
+    }
+
+    suspend fun getUserLocal(userId: String): User? {
+        val user = roomdb.userDao().getUserById(userId)
+        return user?.let {
+            User(
+                userId = user.userId,
+                email = user.email,
+                photoUrl = user.photoUrl
+            )
+        }
     }
 
     suspend fun getUserData(): UserData? {
         val userId = auth.currentUser?.uid ?: ""
 
         return try {
-            val snapshot = db.collection("users").document(userId)
+            val snapshot = firebasedb.collection("users").document(userId)
                 .get()
                 .await()
 
@@ -72,7 +88,7 @@ class UserRepository @Inject constructor(
             )
 
             try{
-                db.collection("users").document(userId)
+                firebasedb.collection("users").document(userId)
                     .set(userData)
                     .await()
                 Log.d("USER", "updateUserData: ")
