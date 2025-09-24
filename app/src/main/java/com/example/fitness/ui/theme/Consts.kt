@@ -21,5 +21,6 @@ val ExtraExtraExtraLargeSize=64.dp
 
 //val ExtraELargeSize=40.dp
 
+val MediumTinySize = 6.dp
 val ExtraTinySize=4.dp
 val ExtraExtraTinySize=2.dp

@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -197,12 +198,20 @@ fun LoginCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
+
+            Spacer(modifier = Modifier.height(TinyPadding))
+
             TextField(
                 value = email,
                 onValueChange = {it->
                     email=it
                 },
                 textStyle = MaterialTheme.typography.bodyMedium,
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                shape = MaterialTheme.shapes.medium,
 
                 modifier = Modifier
                     .fillMaxWidth()
@@ -216,13 +225,21 @@ fun LoginCard(
             Text(
                 "Password",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             )
+
+            Spacer(modifier = Modifier.height(TinyPadding))
+
             TextField(
                 value = password,
                 onValueChange = {it->
                     password=it
                 },
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                shape = MaterialTheme.shapes.large,
                 textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth()
 
@@ -334,6 +351,7 @@ fun SignupCard(modifier:Modifier=Modifier,
                     onValueChange = {it->
                         name=it
                     },
+                    shape = MaterialTheme.shapes.medium,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -353,6 +371,7 @@ fun SignupCard(modifier:Modifier=Modifier,
                     onValueChange = {it->
                         email=it
                     },
+                    shape = MaterialTheme.shapes.medium,
                     textStyle = MaterialTheme.typography.bodyMedium,
 
                     modifier = Modifier

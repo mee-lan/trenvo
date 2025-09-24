@@ -34,8 +34,10 @@ import com.example.fitness.data.WorkoutRepository
 import com.example.fitness.model.Exercise
 import com.example.fitness.model.Workout
 import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.screens.ActiveWorkoutScreen
 import com.example.fitness.ui.screens.HomeScreen
 import com.example.fitness.ui.screens.LoginScreen
+import com.example.fitness.ui.screens.WorkoutSelectScreen
 import com.example.fitness.ui.theme.FitnessTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -63,7 +65,7 @@ class MainActivity : ComponentActivity() {
 
         googleSignInLauncher =
             registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-                if (result.resultCode == Activity.RESULT_OK) {
+                if (result.resultCode == RESULT_OK) {
                     auth.handleSignInResult(
                         data = result.data,
                         onSuccess = { userId ->
@@ -89,31 +91,31 @@ class MainActivity : ComponentActivity() {
 //                                }
 
 
-                                try {
-                                    val workout = Workout(
-                                        name = "Push",
-                                        exercises = listOf(
-                                            Exercise(
-                                            name = "Dumbbell Bench Press",
-                                            sets = 3,
-                                            reps = 10),
-                                            Exercise(
-                                                name = "T bar row",
-                                                sets = 3,
-                                                reps = 10),
-                                        )
-                                    )
-
-                                    workoutRepo.addWorkout(workout)
-
-                                    Log.d("WORKOUT_DATA", "WORKOUT updated successfully")
-
-                                    val workouts = workoutRepo.getWorkouts()
-                                    Log.d("WORKOUT_DATA", "User data: ${workouts.first().exercises[0]} ")
-
-                                } catch (e: Exception) {
-                                    Log.e("WORKOUT_DATA", "Error fetching workouts", e)
-                                }
+//                                try {
+//                                    val workout = Workout(
+//                                        name = "Push",
+//                                        exercises = listOf(
+//                                            Exercise(
+//                                            name = "Dumbbell Bench Press",
+//                                            sets = 3,
+//                                            reps = 10),
+//                                            Exercise(
+//                                                name = "T bar row",
+//                                                sets = 3,
+//                                                reps = 10),
+//                                        )
+//                                    )
+//
+//                                    workoutRepo.addWorkout(workout)
+//
+//                                    Log.d("WORKOUT_DATA", "WORKOUT updated successfully")
+//
+//                                    val workouts = workoutRepo.getWorkouts()
+//                                    Log.d("WORKOUT_DATA", "User data: ${workouts.first().exercises[0]} ")
+//
+//                                } catch (e: Exception) {
+//                                    Log.e("WORKOUT_DATA", "Error fetching workouts", e)
+//                                }
 
 
 
@@ -151,7 +153,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                NavHost(navController = navController, startDestination = "login") {
+                NavHost(navController = navController, startDestination = "home") {
 
                     composable("login") {
 
@@ -165,7 +167,6 @@ class MainActivity : ComponentActivity() {
                                         println("LOGIN FAILED! ${it.localizedMessage}")
                                         Log.e("LOGIN", "LOGIN FAILED! ${it.localizedMessage}")
                                     },
-
                                     )
                             }
                         )
@@ -175,12 +176,28 @@ class MainActivity : ComponentActivity() {
                     composable(route = "home") {
 
                         HomeScreen(
-                            viewModel = viewmodel
+                            viewModel = viewmodel,
+                            navController=navController
                         )
 
                     }
 
+                    composable(route="workout_select") {
 
+                        WorkoutSelectScreen(
+                            viewModel = viewmodel,
+                            navController=navController
+                        )
+
+                    }
+
+                    composable(route="active_workout") {
+
+                        ActiveWorkoutScreen(
+                            viewModel = viewmodel,
+                            navController = navController
+                        )
+                    }
                 }
 
             }
@@ -197,6 +214,7 @@ fun App(name: String, modifier: Modifier = Modifier) {
             .background(MaterialTheme.colorScheme.background)
     )
     {
+
         Text(
             text = "Hello $name!",
             modifier = modifier.fillMaxWidth(1f)

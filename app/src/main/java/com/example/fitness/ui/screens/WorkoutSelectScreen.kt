@@ -1,0 +1,625 @@
+package com.example.fitness.ui.screens
+
+import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.example.fitness.model.Exercise
+import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.data.exercises
+import com.example.fitness.ui.theme.ExtraLargeSize
+import com.example.fitness.ui.theme.ExtraTinySize
+import com.example.fitness.ui.theme.FitnessTheme
+import com.example.fitness.ui.theme.Gray
+import com.example.fitness.ui.theme.LargePadding
+import com.example.fitness.ui.theme.LargeSize
+import com.example.fitness.ui.theme.LightGray
+import com.example.fitness.ui.theme.MediumPadding
+import com.example.fitness.ui.theme.MediumSize
+import com.example.fitness.ui.theme.SmallPadding
+import com.example.fitness.ui.theme.SmallSize
+import com.example.fitness.ui.theme.TinyPadding
+import com.example.fitness.ui.theme.TinySize
+
+@Composable
+fun WorkoutSelectScreen(
+    viewModel: HomeScreenViewModel,
+    navController: NavController
+) {
+    val userState = viewModel.user.collectAsState()
+    val workoutState = viewModel.currentWorkout.collectAsState()
+    val filteredExercises = viewModel.filteredExercise.collectAsState()
+    val isNameEmpty = workoutState.value?.name?.isEmpty() == true
+    val isSelectedExercisesEmpty = workoutState.value?.exercises?.isEmpty() == true
+    WorkoutSelectScreenContent(
+        onBackButtonClick = {
+            navController.popBackStack()
+        },
+        onStartWorkoutClick = {
+            if (!isNameEmpty) {
+                viewModel.startWorkout()
+                navController.navigate("active_workout")
+            }
+        },
+        onWorkoutNameChange = { workoutName->
+            viewModel.updateWorkoutName(workoutName)
+        },
+        workoutName = workoutState.value?.name?: "",
+        onAddExercise = {exerciseIndex->
+
+            //sends the index of exercise defined in ExerciseTypes.kt
+            viewModel.addExercise(exerciseIndex)
+        },
+        activeExercises = workoutState.value?.exercises ?: emptyList(),
+        onRemoveExercise = {exerciseIndex->
+            viewModel.removeSelectedExercise(exerciseIndex)
+        },
+        onSearchValueChange = {
+            viewModel.updateSearchField(it)
+        },
+        filteredExercises = filteredExercises.value,
+        isNameEmpty = isNameEmpty,
+        isSelectedExerciseEmpty = isSelectedExercisesEmpty
+    )
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WorkoutSelectScreenContent(
+    onBackButtonClick: ()->Unit,
+    onStartWorkoutClick: () -> Unit,
+    onWorkoutNameChange : (String)-> Unit,
+    onAddExercise: (Int)->Unit,
+    onRemoveExercise: (Int) -> Unit,
+    onSearchValueChange : (String) ->Unit,
+    workoutName: String,
+    activeExercises: List<Exercise>,
+    filteredExercises: List<Exercise>,
+    isNameEmpty: Boolean,
+    isSelectedExerciseEmpty: Boolean
+
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Create Workout",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = { onBackButtonClick() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Localized description"
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { onStartWorkoutClick() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Done,
+                            contentDescription = "Localized description",
+                            tint = if (isNameEmpty or isSelectedExerciseEmpty) Color.Transparent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+
+        val exercises = exercises
+
+        LazyColumn(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .padding(
+                    top = paddingValues.calculateTopPadding(),
+                    bottom = paddingValues.calculateBottomPadding(),
+                    start = LargePadding,
+                    end = LargePadding
+                )
+                .padding(top = SmallPadding)
+                .fillMaxWidth()
+//                    .wrapContentHeight()
+//                .scrollable()
+        ) {
+
+//            var filteredExercises: List<Exercise> = exercises
+
+            item {
+                NameBar(
+                    onWorkoutNameChange = { it ->
+                        onWorkoutNameChange(it)
+                    },
+                    workoutName = workoutName
+                )
+
+
+
+
+                if (!activeExercises.isEmpty()) {
+
+                    Spacer(Modifier.height(MediumPadding))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Text(
+                            "Selected Workout",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
+                    Spacer(Modifier.height(SmallPadding))
+
+                    activeExercises.forEachIndexed { index, exercise ->
+                        SelectedExerciseCard(
+                            onRemoveExercise = { onRemoveExercise(index) },
+                            exercise = exercise
+                        )
+                        Spacer(Modifier.height(SmallPadding))
+                    }
+                }
+
+                Spacer(Modifier.height(MediumPadding))
+
+
+
+
+                MySearchBar(
+                    onSearchValueChange = {
+                        onSearchValueChange(it)
+                    }
+                )
+
+                Spacer(Modifier.height(LargePadding))
+            }
+
+
+
+            Log.d("Filter", "WorkoutSelectScreenContent: $filteredExercises")
+            itemsIndexed(filteredExercises) { index, item->
+
+                WorkoutSelectCard(
+                    exerciseName = item.name,
+                    exerciseType = item.type,
+                    onAddExercise = {
+                        onAddExercise(item.id)
+                    },
+//                    exerciseIndex = index,
+                )
+                Spacer(modifier = Modifier.height(SmallPadding))
+            }
+
+            item {
+
+                    Spacer(Modifier.height(MediumPadding))
+                    StartWorkoutButton(
+                        onStartWorkoutClick = {
+                            onStartWorkoutClick()
+                        }
+                    )
+
+            }
+
+
+        }
+    }
+}
+
+@Composable
+fun SelectedExerciseCard(
+    onRemoveExercise : ()-> Unit,
+    exercise: Exercise,
+) {
+
+
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth(1f)
+            .clickable {
+                onRemoveExercise()
+            },
+
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(MediumPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+//            verticalArrangement = Arrangement.SpaceBetween,
+//            verticalArrangement = Arrangement.Bottom
+
+        ) {
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(1f)
+                    .padding(top = SmallPadding),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+
+//                    modifier = Modifier.fillMaxSize()
+//                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = exercise.name,
+                        textAlign = TextAlign.Start,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+
+                    Spacer(Modifier.height(SmallPadding))
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(SmallSize)
+                            .clip(RoundedCornerShape(TinySize))
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 2f))
+
+                    ) {
+                        Text(
+                            exercise.type,
+                            modifier = Modifier.padding(horizontal = SmallPadding),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onTertiary
+                        )
+                    }
+                }
+
+                Icon(
+                    Icons.Default.RemoveCircleOutline,
+                    contentDescription = null,
+                    tint = Color.Gray,
+                    modifier = Modifier.size(SmallSize)
+                )
+
+
+            }
+
+//            Spacer(Modifier.height(MediumPadding))
+
+            Spacer(Modifier.height(SmallPadding))
+
+        }
+    }
+
+}
+
+
+@Composable
+fun WorkoutSelectCard(
+        exerciseName : String,
+        exerciseType: String,
+        onAddExercise:()->Unit
+
+) {
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth(1f)
+            .clickable {
+                onAddExercise()
+            },
+
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(MediumPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+//            verticalArrangement = Arrangement.SpaceBetween,
+//            verticalArrangement = Arrangement.Bottom
+
+        ) {
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(1f)
+                    .padding(top = SmallPadding)
+                ,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+
+//                    modifier = Modifier.fillMaxSize()
+//                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = exerciseName,
+                        textAlign = TextAlign.Start,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+
+                    Spacer(Modifier.height(SmallPadding))
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(SmallSize)
+                            .clip(RoundedCornerShape(TinySize))
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 2f))
+
+                    ) {
+                        Text(
+                            exerciseType,
+                            modifier = Modifier.padding(horizontal = SmallPadding),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onTertiary
+                        )
+                    }
+                }
+
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = null,
+                    tint = Color.Gray,
+                    modifier = Modifier.size(SmallSize)
+                )
+
+
+            }
+
+            Spacer(Modifier.height(MediumPadding))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(0.9f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+
+            }
+//
+//            Spacer(Modifier.width(SmallPadding))
+//
+//            Text(
+//                text = "Sep 22,12:48 PM",
+//                textAlign = TextAlign.Start,
+//                style = MaterialTheme.typography.bodySmall
+//            )
+        }
+
+//        Spacer(Modifier.height(MediumPadding))
+
+//        Row(
+//            modifier = Modifier.fillMaxWidth(0.9f),
+//            verticalAlignment = Alignment.CenterVertically
+//        ) {
+//            Text(
+//                text = "12 Exercises",
+//                textAlign = TextAlign.Start,
+//                style = MaterialTheme.typography.bodySmall
+//            )
+//        }
+
+    }
+}
+
+
+@Composable
+fun MySearchBar(
+    onSearchValueChange : (String)->Unit,
+    searchString: String =""
+    ){
+
+
+    var query by remember { mutableStateOf(searchString) }
+
+
+    Row(
+        modifier=Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Text(
+            "Add Exercises",
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+    Spacer(Modifier.height(TinyPadding))
+
+
+    TextField(
+        value = query,
+        onValueChange = {it->
+            query=it
+            onSearchValueChange(it)
+        },
+        textStyle = MaterialTheme.typography.bodyMedium,
+        shape = MaterialTheme.shapes.medium,
+        placeholder = {
+            Text(
+                "Search Exercises",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        leadingIcon = {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = Gray)
+        },
+
+
+        modifier = Modifier
+            .fillMaxWidth(),
+
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        )
+    )
+}
+
+@Composable
+fun NameBar(
+    workoutName: String,
+    onWorkoutNameChange: (String)-> Unit
+) {
+    Row(
+        modifier=Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Text(
+            "Workout Name",
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+    Spacer(Modifier.height(TinyPadding))
+    TextField(
+        value = workoutName,
+        onValueChange = {it->
+            onWorkoutNameChange(it)
+        },
+
+        textStyle = MaterialTheme.typography.bodyMedium,
+        shape = MaterialTheme.shapes.medium,
+        placeholder = {
+            Text(
+                "e.g. pull day, push day",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+
+
+        modifier = Modifier
+            .fillMaxWidth(),
+
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        )
+    )
+
+}
+
+
+    @Composable
+    fun StartWorkoutButton(
+        onStartWorkoutClick : ()->Unit
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(LargeSize)
+//                .size(height = 12.dp, width = 20.dp)
+
+                .clip(RoundedCornerShape(TinySize))
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable {
+                    onStartWorkoutClick()
+                    Log.d("CLICK", "Sign Up clicked")
+
+                }
+
+        ) {
+
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(0.5f)
+            ) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .size(SmallSize)
+//                    shape=MaterialTheme.shapes.extraLarge
+                )
+                Spacer(Modifier.width(SmallPadding))
+                Text(
+                    "Start Workout",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+
+
+        }
+    }
+
+
+
+@Preview(showSystemUi = true)
+@Composable
+private fun PrevWorkoutSelect() {
+    FitnessTheme {
+        WorkoutSelectScreenContent(
+            onBackButtonClick = {},
+            onStartWorkoutClick = {},
+            onWorkoutNameChange = {},
+            workoutName = "",
+            onAddExercise = {},
+            onRemoveExercise = {},
+            activeExercises = emptyList(),
+            onSearchValueChange = {},
+            filteredExercises = listOf(Exercise(name = "Push Ups", type = "Strength")),
+            isNameEmpty = true,
+            isSelectedExerciseEmpty = true
+        )
+    }
+
+}

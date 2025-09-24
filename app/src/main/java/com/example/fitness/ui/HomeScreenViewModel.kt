@@ -1,15 +1,26 @@
 package com.example.fitness.ui
 
 import android.util.Log
+import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fitness.data.UserRepository
+import com.example.fitness.model.Exercise
 import com.example.fitness.model.User
+import com.example.fitness.model.Workout
+import com.example.fitness.model.WorkoutSet
+import com.example.fitness.ui.data.exercises
+import com.google.type.DateTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Date
 import javax.inject.Inject
 
 //private val HomeScreenViewModel.repository: Any
@@ -21,8 +32,17 @@ open class HomeScreenViewModel @Inject constructor(
 
 
     // ViewModel implementation
-    private val _user= MutableStateFlow<User?>(null)
+    private val _user = MutableStateFlow<User?>(null)
     val user = _user.asStateFlow()
+
+    private val _currentWorkout = MutableStateFlow<Workout?>(null)
+    val currentWorkout = _currentWorkout.asStateFlow()
+
+    private val _filteredExercise = MutableStateFlow<List<Exercise>>(exercises)
+    val filteredExercise = _filteredExercise.asStateFlow()
+
+
+
 
     fun loadUser(userId: String) {
         viewModelScope.launch {
@@ -31,6 +51,202 @@ open class HomeScreenViewModel @Inject constructor(
         }
         Log.d("REPO", "getUser: ${user.value?.email}")
 
+    }
+
+    fun createWorkout(name: String = "") {
+        _currentWorkout.value = Workout(
+            name = name,
+            exercises = emptyList(),
+        )
+    }
+
+    fun updateWorkoutName(
+        workoutName: String
+    ) {
+        if (_currentWorkout.value == null) {
+            createWorkout(name = workoutName)
+        } else {
+            _currentWorkout.update { workout ->
+                workout?.copy(name = workoutName)
+            }
+            Log.d("WORKOUT_NAME", "updateWorkoutName: ${currentWorkout.value?.name} ")
+        }
+    }
+
+    fun updateSearchField(
+        searchText: String
+    ) {
+//        val filteredExercises = remember(query, exercises) {
+        _filteredExercise.value =
+            if (searchText.isBlank()) {
+                exercises
+            } else {
+                exercises.filter { it.name.contains(searchText, ignoreCase = true) }
+            }
+    }
+
+    fun addExercise(
+        exerciseId: Int
+    ) {
+        val exercise = exercises[exerciseId]
+
+
+        if (currentWorkout.value != null) {
+            for (index in 1..(currentWorkout.value?.exercises?.size ?: 1)) {
+                if (exercises[exerciseId].name == currentWorkout.value?.exercises[index - 1]?.name) {
+                    return
+                }
+            }
+        }
+        _currentWorkout.update { workout ->
+            workout?.copy(exercises = workout.exercises.plus(exercise))
+        }
+    }
+
+
+    fun addSet(
+        exerciseIndex: Int
+    ) {
+//        val noOfSets = _currentWorkout.value?.exercises[exerciseIndex]?.noOfSets?:3
+        _currentWorkout.update { workout ->
+            workout?.copy(exercises = workout.exercises.mapIndexed { index, exercise ->
+                if (index == exerciseIndex) {
+                    exercise.copy(
+                        noOfSets = exercise.noOfSets + 1,
+                        sets = exercise.sets.plus(
+                            WorkoutSet(setNumber = exercise.noOfSets + 1)
+                        )
+                    )
+
+                } else {
+                    exercise
+                }
+            })
+        }
+    }
+
+    fun removeSet(
+        exerciseIndex: Int,
+    ) {
+        _currentWorkout.update { workout ->
+            workout?.copy(exercises = workout.exercises.mapIndexed { index, exercise ->
+                if (index == exerciseIndex) {
+                    exercise.copy(
+                        noOfSets = exercise.noOfSets - 1,
+                        sets = exercise.sets.filterIndexed { index, set ->
+                            index != exercise.sets.size - 1
+                        }
+                    )
+                } else {
+                    exercise
+                }
+            })
+        }
+    }
+
+    fun removeSelectedExercise(
+        exerciseIndex: Int
+    ) {
+        if (_currentWorkout.value == null) {
+            return
+        }
+        _currentWorkout.update { workout ->
+            workout?.copy(exercises = workout.exercises.filterIndexed { index, exercise ->
+                index != exerciseIndex
+            })
+        }
+
+    }
+
+
+
+    fun updateReps(
+        reps: Int?,
+        exerciseIndex: Int,
+        setIndex: Int
+    ) {
+        _currentWorkout.update { workout ->
+            workout?.copy(
+                exercises = workout.exercises.map { exercise ->
+                    if (exercise.name == exercises[exerciseIndex].name) {
+                        exercise.copy(
+                            sets = exercise.sets.mapIndexed { idx, set ->
+                                if (idx == setIndex) {
+                                    set.copy(reps = reps ?: 0)
+                                } else set
+                            }
+                        )
+                    } else exercise
+                }
+            )
+        }
+    }
+
+    fun updateWeight(
+        weight: Int?,
+        exerciseIndex: Int,
+        setIndex: Int
+    ) {
+        _currentWorkout.update { workout ->
+            workout?.copy(
+                exercises = workout.exercises.map { exercise ->
+                    if (exercise.name == exercises[exerciseIndex].name) {
+                        exercise.copy(
+                            sets = exercise.sets.mapIndexed { idx, set ->
+                                if (idx == setIndex) {
+                                    set.copy(weight = weight ?: 0)
+                                } else set
+                            }
+                        )
+                    } else exercise
+                }
+            )
+        }
+    }
+
+    fun completeSet(
+        setIndex: Int,        // 1-based
+        exerciseIndex: Int    // 0-based
+    ) {
+        _currentWorkout.update { workout ->
+            workout?.copy(
+                exercises = workout.exercises.mapIndexed { idx, exercise ->
+                    if (idx == exerciseIndex) {
+                        exercise.copy(
+                            sets = exercise.sets.mapIndexed { sIdx, set ->
+                                if (sIdx == setIndex) set.copy(isCompleted = true)
+                                else set
+                            }
+                        )
+                    } else exercise
+                }
+            )
+        }
+    }
+
+    fun startWorkout() {
+        //update dateTime to current time
+        _currentWorkout.update { workout ->
+            workout?.copy(dateTime = com.google.firebase.Timestamp.now())
+        }
+    }
+
+
+
+
+//    val dateTime = DateTime
+
+
+
+//    val formattedDateTime:Form
+
+
+
+
+
+
+    fun clearActiveWorkout() {
+        _currentWorkout.value = null
     }
 
 }
