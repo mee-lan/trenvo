@@ -42,6 +42,9 @@ open class HomeScreenViewModel @Inject constructor(
     private val _currentWorkout = MutableStateFlow<Workout?>(null)
     val currentWorkout = _currentWorkout.asStateFlow()
 
+    private  val _allWorkouts = MutableStateFlow<List<Workout>?>(null)
+    val allWorkouts = _allWorkouts.asStateFlow()
+
     private val _filteredExercise = MutableStateFlow<List<Exercise>>(exercises)
     val filteredExercise = _filteredExercise.asStateFlow()
 
@@ -57,14 +60,22 @@ open class HomeScreenViewModel @Inject constructor(
         viewModelScope.launch {
             fetchStreakData()
             fetchRecentWorkouts()
+            fetchAllWorkouts()
+
         }
     }
 
 
+    suspend fun fetchAllWorkouts(){
+            val workouts = workoutRepository.getAllWorkouts()
+            _allWorkouts.value = workouts
+//            Log.d("ALL_WORKOUTS", "fetchAllWorkouts: ${allWorkouts.value.toString()}"
+
+    }
     suspend fun fetchRecentWorkouts() {
-            val workouts = workoutRepository.getRecentWorkouts()
-            _recentWorkouts.value = workouts
-            Log.d("RECENT_WORKOUTS", "fetchRecentWorkouts: ${recentWorkouts.value.toString()}")
+        val workouts = workoutRepository.getRecentWorkouts()
+        _recentWorkouts.value = workouts
+//            Log.d("RECENT_WORKOUTS", "fetchRecentWorkouts: ${recentWorkouts.value.toString()}"
     }
 
     suspend fun fetchStreakData(){
@@ -88,6 +99,11 @@ open class HomeScreenViewModel @Inject constructor(
             name = name,
             exercises = emptyList(),
         )
+    }
+
+    fun populateCurrentWorkoutWithIndex(workoutId:Int){
+        val workout = recentWorkouts.value?.get(workoutId)
+        _currentWorkout.value=workout
     }
 
     suspend fun updateWorkoutName(
@@ -131,6 +147,13 @@ open class HomeScreenViewModel @Inject constructor(
         _currentWorkout.update { workout ->
             workout?.copy(exercises = workout.exercises.plus(exercise))
         }
+        _filteredExercise.update { exercise ->
+            exercise.filter {
+                it.name != exercises[exerciseId].name
+
+            }
+        }
+
     }
 
 
@@ -177,13 +200,24 @@ open class HomeScreenViewModel @Inject constructor(
     fun removeSelectedExercise(
         exerciseIndex: Int
     ) {
-        if (_currentWorkout.value == null) {
-            return
-        }
+
+        val current = _currentWorkout.value ?: return
+
+        // grab the exercise first (before removing it)
+        val removedExercise = current.exercises.getOrNull(exerciseIndex) ?: return
+
+        // update workout with exercise removed
         _currentWorkout.update { workout ->
-            workout?.copy(exercises = workout.exercises.filterIndexed { index, exercise ->
-                index != exerciseIndex
-            })
+            workout?.copy(
+                exercises = workout.exercises.filterIndexed { index, _ ->
+                    index != exerciseIndex
+                }
+            )
+        }
+
+        // push removed exercise into filtered list
+        _filteredExercise.update { filtered ->
+            listOf(removedExercise) + filtered
         }
 
     }
@@ -192,13 +226,15 @@ open class HomeScreenViewModel @Inject constructor(
 
     fun updateReps(
         reps: Int?,
+        setIndex: Int,
         exerciseIndex: Int,
-        setIndex: Int
     ) {
+
+        Log.d("REPS", "GOT reps $reps, setindex $setIndex, exerciseindex $exerciseIndex: ")
         _currentWorkout.update { workout ->
             workout?.copy(
-                exercises = workout.exercises.map { exercise ->
-                    if (exercise.name == exercises[exerciseIndex].name) {
+                exercises = workout.exercises.mapIndexed { index,exercise ->
+                    if (exerciseIndex == index) {
                         exercise.copy(
                             sets = exercise.sets.mapIndexed { idx, set ->
                                 if (idx == setIndex) {
@@ -219,8 +255,8 @@ open class HomeScreenViewModel @Inject constructor(
     ) {
         _currentWorkout.update { workout ->
             workout?.copy(
-                exercises = workout.exercises.map { exercise ->
-                    if (exercise.name == exercises[exerciseIndex].name) {
+                exercises = workout.exercises.mapIndexed { index,exercise ->
+                    if (exerciseIndex == index) {
                         exercise.copy(
                             sets = exercise.sets.mapIndexed { idx, set ->
                                 if (idx == setIndex) {
@@ -272,9 +308,12 @@ open class HomeScreenViewModel @Inject constructor(
 //        userRepository.
         val snapshot = _currentWorkout.value?.copy(duration = duration)
         if (snapshot!=null) {
-            workoutRepository.addWorkoutLocal(
+            val workoutId = workoutRepository.addWorkoutLocal(
                 snapshot
             )
+            _currentWorkout.update {
+                workout -> workout?.copy(id = workoutId)
+            }
         }
         Log.d("WORKOUT_COMPLETE", "onWorkoutComplete: ${snapshot.toString()}")
 
@@ -282,12 +321,19 @@ open class HomeScreenViewModel @Inject constructor(
 
     }
 
-
+    suspend fun deleteWorkout(workoutId: Long?): Boolean{
+        if (workoutId!=null) {
+            val res= workoutRepository.deleteWorkoutById(workoutId)
+            return res
+        }
+        else return false
+    }
 
 
 
     fun clearActiveWorkout() {
         _currentWorkout.value = null
+        _filteredExercise.value= exercises
     }
 
 }

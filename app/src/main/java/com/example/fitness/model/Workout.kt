@@ -3,6 +3,7 @@ package com.example.fitness.model
 import com.google.firebase.Timestamp
 
 data class Workout(
+    val id:Long=0,
     val name: String = "",
     val exercises: List<Exercise> = emptyList(),
     val hasStarted: Boolean=false,
@@ -13,6 +14,7 @@ data class Workout(
 data class Exercise(
     val index: Int = 0,
     val name: String = "",
+    val note: String = "",
     val type: String = "",
     val noOfSets: Int = 3,
     val sets: List<WorkoutSet> = emptyList(),

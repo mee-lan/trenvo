@@ -1,6 +1,7 @@
 package com.example.fitness.data.dao
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -9,6 +10,7 @@ import com.example.fitness.data.entity.ExerciseEntity
 import com.example.fitness.data.entity.WorkoutEntity
 import com.example.fitness.data.entity.WorkoutSetEntity
 import com.example.fitness.data.relations.WorkoutWithExercises
+import com.example.fitness.model.Workout
 
 
 @Dao
@@ -27,7 +29,7 @@ interface WorkoutDao {
     suspend fun insertWorkoutWithExercisesAndSets(
         workout: WorkoutEntity,
         exercisesWithSets: List<Pair<ExerciseEntity,List<WorkoutSetEntity>>>
-    )
+    ):Long
     {
         val workoutId = insertWorkout(workout = workout)
 
@@ -38,6 +40,7 @@ interface WorkoutDao {
                 insertSet(set.copy(exerciseOwnerId = exerciseId))
             }
         }
+        return workoutId
 
     }
 
@@ -57,5 +60,11 @@ interface WorkoutDao {
         endDate: Long
     ): List<WorkoutWithExercises>?
 
+
+    @Query("delete from workouts where workoutId=:workoutId")
+    suspend fun deleteWorkoutById(workoutId: Long):Int //Int here means number of rows affected so if deleted it should be >0 if failed it is 0
+
+    @Query("select * from workouts ")
+    suspend fun getAllWorkouts():List<WorkoutWithExercises>?
 
 }

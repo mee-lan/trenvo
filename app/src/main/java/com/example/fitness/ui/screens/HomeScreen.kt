@@ -24,12 +24,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChangeHistory
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Man
+import androidx.compose.material.icons.filled.NotInterested
+import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.outlined.AddChart
+import androidx.compose.material.icons.outlined.AddCircle
+import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.Card
 import androidx.compose.material3.Divider
@@ -65,6 +76,7 @@ import com.example.fitness.model.User
 import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.model.CardData
 import com.example.fitness.ui.theme.ExtraExtraExtraLargeSize
 import com.example.fitness.ui.theme.ExtraExtraLargeSize
 import com.example.fitness.ui.theme.ExtraExtraTinySize
@@ -87,6 +99,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 
 @Composable
@@ -98,6 +111,30 @@ fun HomeScreen(
     val recentWorkoutsState = viewModel.recentWorkouts.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     val streakData = viewModel.streakData.collectAsState()
+    val allWorkouts = viewModel.allWorkouts.collectAsState()
+
+    val thisWeekWorkoutCount = streakData.value?.takeLast(7)?.sumOf { streak ->
+        if (streak.isActive) streak.count else 0
+    } ?: 0
+
+
+    val cardData = listOf(
+        CardData(
+            mainText = "${allWorkouts.value?.size ?: 0}",
+            bodyText = if ((allWorkouts.value?.size
+                    ?: 0) > 1
+            ) "Total Workout" else "Total Workouts",
+            icon = Icons.Default.Done
+        ),
+        CardData(mainText = "$thisWeekWorkoutCount", bodyText = "This Week", icon = Icons.Default.Man),
+        CardData(
+            mainText = "${(thisWeekWorkoutCount / 6.0 * 100).roundToInt()}%",
+            bodyText = "Weekly Goal",
+            icon = Icons.Default.ChangeHistory
+        )
+
+    )
+
     Log.d("STK", "HomeScreen: $streakData")
     HomeScreenContent(
         user = userState.value,
@@ -112,8 +149,17 @@ fun HomeScreen(
             )
         },
         recentWorkouts = recentWorkoutsState.value ?: emptyList(),
+        streakData = streakData.value ?: emptyList(),
+        onCardClick = { index ->
 
-        streakData = streakData.value ?: emptyList()
+            viewModel.populateCurrentWorkoutWithIndex(index)
+            navController.navigate(route = "workout_detail") {
+                launchSingleTop = true
+            }
+
+        },
+        totalWorkouts = allWorkouts.value?.size ?: 0,
+        cardData = cardData
     )
 }
 
@@ -121,15 +167,18 @@ fun HomeScreen(
 fun HomeScreenContent(
     modifier: Modifier = Modifier,
     user: User?,
+    cardData: List<CardData>,
     recentWorkouts: List<Workout>,
     onStartNewWorkoutClick: () -> Unit,
-    streakData: List<StreakData>
+    onCardClick: (Int) -> Unit,
+    streakData: List<StreakData>,
+    totalWorkouts: Int
 ) {
 
     Scaffold { paddingValues ->
-        
 
-        LazyColumn (
+
+        LazyColumn(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             modifier = Modifier
@@ -153,7 +202,9 @@ fun HomeScreenContent(
                 )
                 Spacer(modifier = Modifier.height(LargePadding))
                 Dashboard(
-                    onStartNewWorkoutClick = onStartNewWorkoutClick
+                    onStartNewWorkoutClick = onStartNewWorkoutClick,
+                    totalWorkouts = totalWorkouts,
+                    cardData = cardData
                 )
                 Spacer(Modifier.height(LargePadding))
 
@@ -163,14 +214,35 @@ fun HomeScreenContent(
                 )
 
                 Spacer(Modifier.height(LargePadding))
+
+                Text(
+                    text = "Recent Workouts",
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(Modifier.height(SmallPadding))
+
             }
 
 
-            itemsIndexed(recentWorkouts){index,workout->
-                WorkoutsDetail(
-                    onStartNewWorkoutClick = {},
-                    workout = workout,
-                )
+
+            if (recentWorkouts.isEmpty()) {
+                item {
+                    EmptyWorkoutDetail(
+                        onStartNewWorkoutClick = { onStartNewWorkoutClick() }
+                    )
+                }
+            } else {
+                itemsIndexed(recentWorkouts) { index, workout ->
+                    WorkoutsDetail(
+                        onStartNewWorkoutClick = {},
+                        workout = workout,
+                        onCardClick = {
+                            onCardClick(index)
+                        }
+                    )
+                }
             }
 //            itemsIndexed(recentWorkouts){item->
 //
@@ -181,6 +253,49 @@ fun HomeScreenContent(
 //            }
 
         }
+    }
+}
+
+@Composable
+fun EmptyWorkoutDetail(
+    onStartNewWorkoutClick: () -> Unit
+) {
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth(1f)
+//            .padding(LargePadding)
+            .clickable {
+                onStartNewWorkoutClick()
+            }
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(LargePadding)
+                .fillMaxWidth(1f)
+//            horizontalArrangement = Arrangement.Center,
+
+//            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.AddCircleOutline,
+                contentDescription = null
+            )
+//            Spacer(Modifier.height(SmallPadding))
+            Text(
+                text = "No recent workouts.\nStart a new workout!",
+                modifier = Modifier
+                    .fillMaxWidth()
+//                    .padding(MediumPadding)
+//                    .weight(0.5f)
+                ,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Normal)
+            )
+        }
+
     }
 }
 
@@ -230,7 +345,7 @@ fun WorkoutActivity(
                     )
 
                     Text(
-                        "1 Day Streak",
+                        "Keep Going!",
                         modifier = Modifier.padding(horizontal = SmallPadding),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
@@ -422,22 +537,21 @@ fun StreakBar(
 @Composable
 fun WorkoutsDetail(
     onStartNewWorkoutClick: () -> Unit,
-    workout: Workout
-) {
+    workout: Workout,
+    onCardClick: () -> Unit,
+
+    ) {
 
     Column(
 //        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = "Recent Workouts",
-            textAlign = TextAlign.Start
-        )
         Spacer(Modifier.height(SmallPadding))
 
         WorkoutCard(
             onStartNewWorkoutClick = { onStartNewWorkoutClick() },
-            workout = workout
+            workout = workout,
+            onCardClick = { onCardClick() }
         )
     }
 }
@@ -445,6 +559,7 @@ fun WorkoutsDetail(
 @Composable
 fun WorkoutCard(
     onStartNewWorkoutClick: () -> Unit,
+    onCardClick: () -> Unit,
     workout: Workout
 
 ) {
@@ -453,92 +568,95 @@ fun WorkoutCard(
 
 //    recentWorkouts?.forEach { workout ->
 
-        OutlinedCard(
-            modifier = Modifier
-                .fillMaxWidth(1f)
-                .height(120.dp)
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth(1f)
+            .height(120.dp)
+            .clickable {
+                onCardClick()
+            }
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
 //            verticalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(MediumPadding)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(MediumPadding)
+        ) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(0.9f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = workout.name,
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.bodyLarge
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .height(MediumSize)
+                        .clip(RoundedCornerShape(TinySize))
+                        .background(MaterialTheme.colorScheme.primary)
+
                 ) {
                     Text(
-                        text = workout.name,
-                        textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .height(MediumSize)
-                            .clip(RoundedCornerShape(TinySize))
-                            .background(MaterialTheme.colorScheme.primary)
-
-                    ) {
-                        Text(
-                            "Completed",
-                            modifier = Modifier.padding(horizontal = SmallPadding),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-
-
-                }
-
-                Spacer(Modifier.height(MediumPadding))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Icon(
-                        Icons.Default.DateRange,
-                        contentDescription = null,
-                        tint = Color.Gray,
-                        modifier = Modifier.size(SmallSize)
-                    )
-
-                    Spacer(Modifier.width(SmallPadding))
-
-                    Text(
-                        text = DateTimeFormatter.ofPattern("EEE MMM dd, HH:mm a").format(
-                            workout.dateTime.toDate().toInstant()
-                                .atZone(ZoneId.systemDefault()).toLocalDateTime()
-                        ),
-                        textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.bodySmall
+                        "Completed",
+                        modifier = Modifier.padding(horizontal = SmallPadding),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
 
-                Spacer(Modifier.height(MediumPadding))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${workout.exercises.size} Exercises",
-                        textAlign = TextAlign.Start,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
 
+            Spacer(Modifier.height(MediumPadding))
 
+            Row(
+                modifier = Modifier.fillMaxWidth(0.9f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Icon(
+                    Icons.Default.DateRange,
+                    contentDescription = null,
+                    tint = Color.Gray,
+                    modifier = Modifier.size(SmallSize)
+                )
+
+                Spacer(Modifier.width(SmallPadding))
+
+                Text(
+                    text = DateTimeFormatter.ofPattern("EEE MMM dd, HH:mm a").format(
+                        workout.dateTime.toDate().toInstant()
+                            .atZone(ZoneId.systemDefault()).toLocalDateTime()
+                    ),
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Spacer(Modifier.height(MediumPadding))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(0.9f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${workout.exercises.size} Exercises",
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
-        Spacer(Modifier.height(SmallPadding))
+
+
+    }
+    Spacer(Modifier.height(SmallPadding))
 
 //    }
 }
@@ -555,104 +673,125 @@ private fun PrevHomeScreen() {
                 email = "hello@gmail.com",
                 photoUrl = "www.google.com"
             ),
+            totalWorkouts = 19,
             onStartNewWorkoutClick = {},
-            streakData = listOf(
-                StreakData(day = 1, isActive = true),
-                StreakData(day = 2, isActive = false),
-                StreakData(day = 3, isActive = true),
-                StreakData(day = 4, isActive = false),
-                StreakData(day = 5, isActive = false),
-                StreakData(day = 6, isActive = true),
-                StreakData(day = 7, isActive = false),
-                StreakData(day = 1, isActive = true),
-                StreakData(day = 2, isActive = false),
-                StreakData(day = 3, isActive = true),
-                StreakData(day = 4, isActive = false),
-                StreakData(day = 5, isActive = false),
-                StreakData(day = 6, isActive = false),
-                StreakData(day = 7, isActive = false),
-                StreakData(day = 1, isActive = true),
-                StreakData(day = 2, isActive = false),
-                StreakData(day = 3, isActive = true),
-                StreakData(day = 4, isActive = false),
-                StreakData(day = 5, isActive = false),
-                StreakData(day = 6, isActive = false),
-                StreakData(day = 7, isActive = false),
-
+            streakData = emptyList(),
+//            streakData = listOf(
+//                StreakData(day = 1, isActive = true),
+//                StreakData(day = 2, isActive = false),
+//                StreakData(day = 3, isActive = true),
+//                StreakData(day = 4, isActive = false),
+//                StreakData(day = 5, isActive = false),
+//                StreakData(day = 6, isActive = true),
+//                StreakData(day = 7, isActive = false),
+//                StreakData(day = 1, isActive = true),
+//                StreakData(day = 2, isActive = false),
+//                StreakData(day = 3, isActive = true),
+//                StreakData(day = 4, isActive = false),
+//                StreakData(day = 5, isActive = false),
+//                StreakData(day = 6, isActive = false),
+//                StreakData(day = 7, isActive = false),
+//                StreakData(day = 1, isActive = true),
+//                StreakData(day = 2, isActive = false),
+//                StreakData(day = 3, isActive = true),
+//                StreakData(day = 4, isActive = false),
+//                StreakData(day = 5, isActive = false),
+//                StreakData(day = 6, isActive = false),
+//                StreakData(day = 7, isActive = false),
+//
+//                ),
+            onCardClick = {},
+            recentWorkouts = emptyList(),
+//            modifier = TODO(),
+            cardData = listOf(
+                CardData(
+                    mainText = "16",
+                    bodyText = "Total Workouts",
+                    icon = Icons.Default.Done
                 ),
-            recentWorkouts = listOf(
-                Workout(
-                    name = "Leg Day",
-                    exercises = listOf(
-                        Exercise(
-                            index = 0,
-                            name = "Squats",
-                            type = "Legs",
-                            sets = listOf(
-                                WorkoutSet(
-                                    setNumber = 1, reps = 10, weight = 20.0f
-                                ),
-                                WorkoutSet(
-                                    setNumber = 2, reps = 10, weight = 30.0f
-                                )
-                            ),
-                        ),
-                        Exercise(
-                            index = 1,
-                            name = "Lunges",
-                            type = "Legs",
-                            sets = listOf(
-                                WorkoutSet(
-                                    setNumber = 1, reps = 10, weight = 20.0f
-                                ),
-                                WorkoutSet(
-                                    setNumber = 2, reps = 10, weight = 30.0f
-                                )
-                            ),
-                        )
-                    )
+                CardData(mainText = "5", bodyText = "This Week", icon = Icons.Default.Man),
+                CardData(
+                    mainText = "23%",
+                    bodyText = "Weekly Goal",
+                    icon = Icons.Default.ChangeHistory
                 ),
-                Workout(
-                    name = "ChestDay",
-                    exercises = listOf(
-                        Exercise(
-                            index = 0,
-                            name = "Squats",
-                            type = "Legs",
-                            sets = listOf(
-                                WorkoutSet(
-                                    setNumber = 1, reps = 10, weight = 20.0f
-                                ),
-                                WorkoutSet(
-                                    setNumber = 2, reps = 10, weight = 30.0f
-                                )
-                            ),
-                        ),
-                        Exercise(
-                            index = 1,
-                            name = "Lunges",
-                            type = "Legs",
-                            sets = listOf(
-                                WorkoutSet(
-                                    setNumber = 1, reps = 10, weight = 20.0f
-                                ),
-                                WorkoutSet(
-                                    setNumber = 2, reps = 10, weight = 30.0f
-                                )
-                            ),
-                        )
-                    )
-                )
+//            recentWorkouts = listOf(
+//                Workout(
+//                    name = "Leg Day",
+//                    exercises = listOf(
+//                        Exercise(
+//                            index = 0,
+//                            name = "Squats",
+//                            type = "Legs",
+//                            sets = listOf(
+//                                WorkoutSet(
+//                                    setNumber = 1, reps = 10, weight = 20.0f
+//                                ),
+//                                WorkoutSet(
+//                                    setNumber = 2, reps = 10, weight = 30.0f
+//                                )
+//                            ),
+//                        ),
+//                        Exercise(
+//                            index = 1,
+//                            name = "Lunges",
+//                            type = "Legs",
+//                            sets = listOf(
+//                                WorkoutSet(
+//                                    setNumber = 1, reps = 10, weight = 20.0f
+//                                ),
+//                                WorkoutSet(
+//                                    setNumber = 2, reps = 10, weight = 30.0f
+//                                )
+//                            ),
+//                        )
+//                    )
+//                ),
+//                Workout(
+//                    name = "ChestDay",
+//                    exercises = listOf(
+//                        Exercise(
+//                            index = 0,
+//                            name = "Squats",
+//                            type = "Legs",
+//                            sets = listOf(
+//                                WorkoutSet(
+//                                    setNumber = 1, reps = 10, weight = 20.0f
+//                                ),
+//                                WorkoutSet(
+//                                    setNumber = 2, reps = 10, weight = 30.0f
+//                                )
+//                            ),
+//                        ),
+//                        Exercise(
+//                            index = 1,
+//                            name = "Lunges",
+//                            type = "Legs",
+//                            sets = listOf(
+//                                WorkoutSet(
+//                                    setNumber = 1, reps = 10, weight = 20.0f
+//                                ),
+//                                WorkoutSet(
+//                                    setNumber = 2, reps = 10, weight = 30.0f
+//                                )
+//                            ),
             )
         )
+//                    )
+//                )
+//            )
+//        )
     }
 }
 
 
 @Composable
 fun Dashboard(
-    onStartNewWorkoutClick: () -> Unit
+    onStartNewWorkoutClick: () -> Unit,
+    totalWorkouts: Int,
+    cardData: List<CardData>
 ) {
+
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -662,38 +801,40 @@ fun Dashboard(
             modifier = Modifier
                 .fillMaxWidth()
         ) {
-            Card(
-                modifier = Modifier.size(height = 180.dp, width = 120.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(MediumPadding)
+            cardData.forEach { card ->
+                Card(
+                    modifier = Modifier.size(height = 150.dp, width = 100.dp)
                 ) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(MediumPadding)
+                    ) {
+                        Icon(
+                            card.icon,
+                            contentDescription = null,
+                        )
 
-                    Spacer(modifier = Modifier.height(TinyPadding))
+                        Spacer(modifier = Modifier.height(TinyPadding))
 
-                    Text(
-                        text = "0",
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                        Text(
+                            text = card.mainText,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.titleLarge
+                        )
 
-                    Spacer(modifier = Modifier.height(TinyPadding))
+                        Spacer(modifier = Modifier.height(TinyPadding))
 
-                    Text(
-                        text = "Total Workouts",
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
+                        Text(
+                            text = card.bodyText,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.width(SmallPadding))
 
             }
         }
@@ -775,12 +916,12 @@ fun TopBar(
                 ) {
                     Text(
                         text = "Welcome, Chief",
-                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(start = MediumPadding)
                     )
                     Text(
                         text = "Ready to train?",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = MediumPadding)
                     )
                 }

@@ -148,7 +148,7 @@ fun ActiveWorkoutScreen(
             viewModel.updateWeight(weight, setIndex=setIndex, exerciseIndex =  workoutIndex)
         },
         onUpdateReps = { reps, setIndex, workoutIndex ->
-            viewModel.updateReps(reps, setIndex, workoutIndex)
+            viewModel.updateReps(reps=reps, setIndex=setIndex, exerciseIndex = workoutIndex)
         },
         totalSets = totalSets,
         completedSets = completedSets?:0,
@@ -617,6 +617,7 @@ fun ExerciseRow(
                 repsText = newValue
                 onUpdateReps(newValue.toIntOrNull())
             },
+            singleLine = true,
             readOnly = if (set.isCompleted) true else false,
             shape = MaterialTheme.shapes.large,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -635,6 +636,7 @@ fun ExerciseRow(
                 weightText = newValue
                 onUpdateWeight(newValue.toFloatOrNull())
             },
+            singleLine = true,
             readOnly = if (set.isCompleted) true else false,
             shape = MaterialTheme.shapes.large,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

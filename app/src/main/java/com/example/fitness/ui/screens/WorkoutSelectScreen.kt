@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
@@ -113,6 +114,7 @@ fun WorkoutSelectScreen(
         onAddExercise = {exerciseIndex->
 
             //sends the index of exercise defined in ExerciseTypes.kt
+//            filteredExercises.value.plus(filteredExercises.value[exerciseIndex])
             viewModel.addExercise(exerciseIndex)
         },
         activeExercises = workoutState.value?.exercises ?: emptyList(),
@@ -167,7 +169,7 @@ fun WorkoutSelectScreenContent(
                 actions = {
                     IconButton(onClick = { onStartWorkoutClick() }) {
                         Icon(
-                            imageVector = Icons.Filled.Start,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = "Localized description",
                             tint = if (isNameEmpty or isSelectedExerciseEmpty) Color.Transparent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary
                         )

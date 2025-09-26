@@ -1,6 +1,7 @@
 package com.example.fitness.data
 
 import android.util.Log
+import androidx.room.Delete
 import com.example.fitness.data.entity.ExerciseEntity
 import com.example.fitness.data.entity.WorkoutEntity
 import com.example.fitness.data.entity.WorkoutSetEntity
@@ -66,7 +67,7 @@ class WorkoutRepository @Inject constructor(
     }
 
 
-    suspend fun addWorkoutLocal(workout: Workout) {
+    suspend fun addWorkoutLocal(workout: Workout):Long {
         val workoutEntity = WorkoutEntity(
             name = workout.name,
             dateTime = workout.dateTime.seconds,
@@ -91,10 +92,11 @@ class WorkoutRepository @Inject constructor(
             )
         }
 
-        roomdb.workoutDao().insertWorkoutWithExercisesAndSets(
+        val workoutId = roomdb.workoutDao().insertWorkoutWithExercisesAndSets(
             workout = workoutEntity,
             exercisesWithSets = exercisesWithSets
         )
+        return workoutId
     }
 
     suspend fun getWorkoutById(workoutId: Long): Workout? {
@@ -107,6 +109,14 @@ class WorkoutRepository @Inject constructor(
     suspend fun getRecentWorkouts(): List<Workout>? {
         val workoutWithExercisesList =
             roomdb.workoutDao().getRecentWorkouts() ?: emptyList()
+
+        return convertWorkoutEntityToWorkoutModel(workoutWithExercisesList)
+
+    }
+
+    suspend fun getAllWorkouts(): List<Workout>? {
+        val workoutWithExercisesList =
+            roomdb.workoutDao().getAllWorkouts() ?: emptyList()
 
         return convertWorkoutEntityToWorkoutModel(workoutWithExercisesList)
 
@@ -155,7 +165,7 @@ class WorkoutRepository @Inject constructor(
             } catch (e: Exception) {
                 null
             }
-        }.toSet()
+        }
 
 //        Log.d("STREAK_DEBUG", "Workout dates: $workoutDates")
 //        Log.d("STREAK_DEBUG", "Streak range: $startDate to $endDate")
@@ -165,7 +175,11 @@ class WorkoutRepository @Inject constructor(
 
         while (!cursor.isAfter(endDate)) {
             val dayMillis = cursor.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            val isActive = workoutDates.contains(cursor)
+
+
+            val count = workoutDates.count { it.isEqual(cursor) }
+
+            val isActive = count > 0
             // Map day: Sunday=1, Monday=2, ..., Saturday=7
             val dayOfWeek = when (cursor.dayOfWeek) {
                 DayOfWeek.SUNDAY -> 1
@@ -180,7 +194,8 @@ class WorkoutRepository @Inject constructor(
                 StreakData(
                     dateInMilis = dayMillis,
                     day = dayOfWeek,
-                    isActive = isActive
+                    isActive = isActive,
+                    count =count
                 )
             )
             Log.d("STREAK_DEBUG", "Streak day: $cursor, millis: $dayMillis, isActive: $isActive, dayOfWeek: $dayOfWeek")
@@ -188,6 +203,13 @@ class WorkoutRepository @Inject constructor(
         }
 
         return streakDays
+    }
+
+    suspend fun deleteWorkoutById(workoutId: Long): Boolean{
+        val res= roomdb.workoutDao().deleteWorkoutById(workoutId)
+
+        Log.d("DELETE", "deleteWorkoutById: $res workoutID: $workoutId")
+        return if (res>0) true else false
     }
 
     /**

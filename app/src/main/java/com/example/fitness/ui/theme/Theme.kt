@@ -11,7 +11,29 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
+
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+data class ExtendedColors(
+    val completedBg: Color,
+    val completedText: Color,
+    val incompleteBg: Color,
+    val incompleteText: Color
+)
+
+val LocalExtendedColors = staticCompositionLocalOf {
+    ExtendedColors(
+        completedBg = Color.Unspecified,
+        completedText = Color.Unspecified,
+        incompleteBg = Color.Unspecified,
+        incompleteText = Color.Unspecified
+    )
+}
+
 private val DarkColorScheme = darkColorScheme(
+//    green
     primary = White,         // White text/icons on dark
     onPrimary = Black,       // Black content on white buttons
     secondary = MediumGray,  // Mid-gray for accents
@@ -48,9 +70,31 @@ fun FitnessTheme(
         else -> LightColorScheme
     }
 
+    val extendedColors = if (darkTheme) {
+        ExtendedColors(
+            completedBg = CompletedGreenDarkBg,
+            completedText = CompletedGreenDarkText,
+            incompleteBg = IncompleteRedDarkBg,
+            incompleteText = IncompleteRedDarkText
+        )
+    } else {
+        ExtendedColors(
+            completedBg = CompletedGreenLightBg,
+            completedText = CompletedGreenLightText,
+            incompleteBg = IncompleteRedLightBg,
+            incompleteText = IncompleteRedLightText
+        )
+    }
+
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
         content = content
     )
 }
+
+object FitnessThemeColors {
+    val extended: ExtendedColors
+        @Composable get() = LocalExtendedColors.current
+}
+

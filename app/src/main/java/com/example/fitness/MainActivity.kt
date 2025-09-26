@@ -45,6 +45,7 @@ import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.screens.ActiveWorkoutScreen
 import com.example.fitness.ui.screens.HomeScreen
 import com.example.fitness.ui.screens.LoginScreen
+import com.example.fitness.ui.screens.WorkoutDetailScreen
 import com.example.fitness.ui.screens.WorkoutSelectScreen
 import com.example.fitness.ui.theme.FitnessTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -74,99 +75,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         lifecycleScope.launch {
-//            Log.d("Recent Workouts", " ${workoutRepo.getRecentWorkouts()}")
-//
-//                workoutRepo.getLastThirtyFiveDaysWorkout()
-
-            //add 10 workouts at 10 different past days to check streak logic
-            for (i in 1..10) {
-
-
-                val calendar = java.util.Calendar.getInstance()
-                calendar.add(java.util.Calendar.DAY_OF_YEAR, -i * 3) // Subtract i*3 days
-
-                //convert the zone to utc
-                calendar.timeZone = TimeZone.getTimeZone("UTC")
-
-                val pastDate = calendar.time
-
-                val W = Workout(
-                    name = "Workout on ${pastDate.toString()}",
-                    exercises = listOf(
-                        Exercise(
-                            index = i,
-                            name = "Push Ups $i",
-                            type = "Chest",
-                            sets = listOf(
-                                WorkoutSet(
-                                    setNumber = 1, reps = 15, weight = 0.0f
-                                ),
-                                WorkoutSet(
-                                    setNumber = 2, reps = 12, weight = 0.0f
-                                )
-                            ),
-                        )
-                    ),
-
-
-                    //convert to date to firebase timestamp
-                    dateTime = com.google.firebase.Timestamp(pastDate)
-
-
-//                    dateTime = pastDate.seconds.toLong()
-                )
-
-                workoutRepo.addWorkoutLocal(
-                    workout = W
-                )
-            }
-
-//            workoutRepo.addWorkout(
-//                W
-//            )
-            val workouts = workoutRepo.getLastThirtyFiveDaysWorkout()
-            val streakdata = workoutRepo.generateStreakData(workouts)
-
-            Log.d("STREAK", "onCreate: ${streakdata.size} ")
-
-//
-//
-//            workoutRepo.addWorkoutLocal(
-//                workout = Workout(
-//                    name = "Leg Day",
-//                    exercises = listOf(
-//                        Exercise(
-//                            index = 0,
-//                            name = "Squats",
-//                            type = "Legs",
-//                            sets = listOf(
-//                                WorkoutSet(
-//                                    setNumber = 1, reps = 10, weight = 20.0f
-//                                ),
-//                                WorkoutSet(
-//                                    setNumber = 2, reps = 10, weight = 30.0f
-//                                )
-//                            ),
-//                        ),
-//                        Exercise(
-//                            index=1,
-//                            name = "Lunges",
-//                            type = "Legs",
-//                            sets = listOf(
-//                                WorkoutSet(
-//                                    setNumber = 1, reps = 10, weight = 20.0f
-//                                ),
-//                                WorkoutSet(
-//                                    setNumber = 2, reps = 10, weight = 30.0f
-//                                )
-//                            ),
-//                        )
-//                    )
-//                )
-//            )
-//
-//
-//            Log.d("GET WORKOUT", "workout: ${workoutRepo.getWorkoutById(1).toString()} ")
         }
 
         Log.d("SAVED USER", "createWorkout: ")
@@ -260,8 +168,11 @@ class MainActivity : ComponentActivity() {
                     composable(route = "home") {
 
                             LaunchedEffect(key1 = Unit) {
+                                viewmodel.clearActiveWorkout()
                                 viewmodel.fetchRecentWorkouts()
                                 viewmodel.fetchStreakData()
+                                viewmodel.fetchAllWorkouts()
+
                             }
 
 
@@ -275,6 +186,7 @@ class MainActivity : ComponentActivity() {
 
                     composable(route = "workout_select") {
 
+
                         WorkoutSelectScreen(
                             viewModel = viewmodel,
                             navController = navController
@@ -285,6 +197,13 @@ class MainActivity : ComponentActivity() {
                     composable(route = "active_workout") {
 
                         ActiveWorkoutScreen(
+                            viewModel = viewmodel,
+                            navController = navController
+                        )
+                    }
+
+                    composable(route="workout_detail") {
+                        WorkoutDetailScreen(
                             viewModel = viewmodel,
                             navController = navController
                         )

@@ -17,6 +17,7 @@ fun convertWorkoutEntityToWorkoutModel(workoutWithExercisesList: List<WorkoutWit
             dateTime = workoutWithExercises.workout.dateTime.let { dateTime ->
                 com.google.firebase.Timestamp(dateTime, 0)
             },
+            id = workoutWithExercises.workout.workoutId,
             duration = workoutWithExercises.workout.duration,
             hasStarted = workoutWithExercises.workout.hasStarted,
             exercises = workoutWithExercises.exercise.map { exerciseWithSets ->
