@@ -2,10 +2,13 @@ package com.example.fitness.ui
 
 import android.util.Log
 import androidx.compose.runtime.remember
+import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fitness.data.UserRepository
+import com.example.fitness.data.WorkoutRepository
 import com.example.fitness.model.Exercise
+import com.example.fitness.model.StreakData
 import com.example.fitness.model.User
 import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
@@ -27,7 +30,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 open class HomeScreenViewModel @Inject constructor(
-    private val repository: UserRepository
+    private val userRepository: UserRepository,
+    private val workoutRepository: WorkoutRepository
 ) : ViewModel() {
 
 
@@ -42,12 +46,37 @@ open class HomeScreenViewModel @Inject constructor(
     val filteredExercise = _filteredExercise.asStateFlow()
 
 
+    private val _recentWorkouts = MutableStateFlow<List<Workout>?>(emptyList())
+    val recentWorkouts = _recentWorkouts.asStateFlow()
+
+    private val _streakData = MutableStateFlow<List<StreakData>?>(emptyList())
+    val streakData = _streakData.asStateFlow()
 
 
+    init {
+        viewModelScope.launch {
+            fetchStreakData()
+            fetchRecentWorkouts()
+        }
+    }
+
+
+    suspend fun fetchRecentWorkouts() {
+            val workouts = workoutRepository.getRecentWorkouts()
+            _recentWorkouts.value = workouts
+            Log.d("RECENT_WORKOUTS", "fetchRecentWorkouts: ${recentWorkouts.value.toString()}")
+    }
+
+    suspend fun fetchStreakData(){
+            val workouts = workoutRepository.getLastThirtyFiveDaysWorkout()
+            val streakData = workoutRepository.generateStreakData(workouts)
+            _streakData.value = streakData
+            Log.d("STREAK_DATA", "fetchStreakData: ${streakData.toString()}")
+    }
 
     fun loadUser(userId: String) {
         viewModelScope.launch {
-            val fetchedUser = repository.getUser()
+            val fetchedUser = userRepository.getUser()
             _user.value = fetchedUser
         }
         Log.d("REPO", "getUser: ${user.value?.email}")
@@ -237,13 +266,21 @@ open class HomeScreenViewModel @Inject constructor(
 
 
 
+    suspend fun onWorkoutComplete(
+        duration:String
+    ){
+//        userRepository.
+        val snapshot = _currentWorkout.value?.copy(duration = duration)
+        if (snapshot!=null) {
+            workoutRepository.addWorkoutLocal(
+                snapshot
+            )
+        }
+        Log.d("WORKOUT_COMPLETE", "onWorkoutComplete: ${snapshot.toString()}")
 
-//    val dateTime = DateTime
+        clearActiveWorkout()
 
-
-
-//    val formattedDateTime:Form
-
+    }
 
 
 

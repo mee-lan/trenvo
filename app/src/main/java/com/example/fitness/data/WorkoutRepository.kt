@@ -5,14 +5,24 @@ import com.example.fitness.data.entity.ExerciseEntity
 import com.example.fitness.data.entity.WorkoutEntity
 import com.example.fitness.data.entity.WorkoutSetEntity
 import com.example.fitness.model.Exercise
+import com.example.fitness.model.StreakData
 import com.example.fitness.model.Workout
-import com.example.fitness.ui.data.exercises
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObjects
 import kotlinx.coroutines.tasks.await
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
+import java.util.Calendar
+import java.util.Date
+import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.rem
 
 
 @Singleton
@@ -61,6 +71,7 @@ class WorkoutRepository @Inject constructor(
             name = workout.name,
             dateTime = workout.dateTime.seconds,
             hasStarted = workout.hasStarted,
+            duration = workout.duration,
         )
         val exercisesWithSets = workout.exercises.map { exercise ->
             Pair(
@@ -89,32 +100,106 @@ class WorkoutRepository @Inject constructor(
     suspend fun getWorkoutById(workoutId: Long): Workout? {
         val workoutWithExercises =
             roomdb.workoutDao().getWorkoutById(workoutId = workoutId) ?: return null
-        return Workout(
-            name = workoutWithExercises.workout.name,
-            dateTime = workoutWithExercises.workout.dateTime.let { dateTime ->
-                com.google.firebase.Timestamp(dateTime, 0)
-            },
-            hasStarted = workoutWithExercises.workout.hasStarted,
-            exercises = workoutWithExercises.exercise.map { exerciseWithSets ->
-                Exercise(
-                    index = exerciseWithSets.exercise.exerciseIndex,
-                    name = exerciseWithSets.exercise.name,
-                    type = exerciseWithSets.exercise.type,
-                    noOfSets = exerciseWithSets.exercise.noOfSets,
-                    sets = exerciseWithSets.sets.map { set ->
-                        com.example.fitness.model.WorkoutSet(
-                            setNumber = set.setNumber,
-                            reps = set.reps,
-                            weight = set.weight,
-                            isCompleted = set.isCompleted
-                        )
 
-                    }
-                )
-            }
+        return convertSingleWorkoutEntityToWorkoutModel(workoutWithExercises)
+    }
 
-        )
+    suspend fun getRecentWorkouts(): List<Workout>? {
+        val workoutWithExercisesList =
+            roomdb.workoutDao().getRecentWorkouts() ?: emptyList()
+
+        return convertWorkoutEntityToWorkoutModel(workoutWithExercisesList)
+
     }
 
 
+    suspend fun getLastThirtyFiveDaysWorkout(): List<Workout> {
+        val startAndEndDatePair = getFiveWeeksStartAndEndDate()
+        val startDate = startAndEndDatePair.first
+        val endDate = startAndEndDatePair.second
+
+        // Convert LocalDate to seconds since epoch (start of day UTC)
+        val startSeconds = startDate.atStartOfDay(ZoneOffset.UTC).toEpochSecond()
+        val endSeconds = endDate.atStartOfDay(ZoneOffset.UTC).toEpochSecond()
+
+        val workoutWithExercisesList =
+            roomdb.workoutDao().getWorkoutsInRange(startDate = startSeconds, endDate = endSeconds)
+                ?: emptyList()
+
+//        Log.d("STREAK_DEBUG", "Raw Room data: $workoutWithExercisesList")
+
+        val workouts = convertWorkoutEntityToWorkoutModel(workoutWithExercisesList)
+
+//        Log.d("STREAK_DEBUG", "Converted workouts: $workouts")
+//        Log.d("35Days workout", "Fetched ${workouts.size} workouts from last 35 days")
+
+        return workouts
+
+    }
+
+//    fun convertToStreak
+
+    fun generateStreakData(workouts: List<Workout>): List<StreakData> {
+        val today = LocalDate.now(ZoneOffset.UTC)
+        val endDate = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
+        val startDate = endDate.minusDays(34)
+
+        // Defensive: filter out invalid timestamps (e.g., 0 or negative)
+        val workoutDates = workouts.mapNotNull { workout ->
+            try {
+                if (workout.dateTime.seconds > 0) {
+                    Instant.ofEpochSecond(workout.dateTime.seconds)
+                        .atZone(ZoneOffset.UTC)
+                        .toLocalDate()
+                } else null
+            } catch (e: Exception) {
+                null
+            }
+        }.toSet()
+
+//        Log.d("STREAK_DEBUG", "Workout dates: $workoutDates")
+//        Log.d("STREAK_DEBUG", "Streak range: $startDate to $endDate")
+
+        val streakDays = mutableListOf<StreakData>()
+        var cursor = startDate
+
+        while (!cursor.isAfter(endDate)) {
+            val dayMillis = cursor.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val isActive = workoutDates.contains(cursor)
+            // Map day: Sunday=1, Monday=2, ..., Saturday=7
+            val dayOfWeek = when (cursor.dayOfWeek) {
+                DayOfWeek.SUNDAY -> 1
+                DayOfWeek.MONDAY -> 2
+                DayOfWeek.TUESDAY -> 3
+                DayOfWeek.WEDNESDAY -> 4
+                DayOfWeek.THURSDAY -> 5
+                DayOfWeek.FRIDAY -> 6
+                DayOfWeek.SATURDAY -> 7
+            }
+            streakDays.add(
+                StreakData(
+                    dateInMilis = dayMillis,
+                    day = dayOfWeek,
+                    isActive = isActive
+                )
+            )
+            Log.d("STREAK_DEBUG", "Streak day: $cursor, millis: $dayMillis, isActive: $isActive, dayOfWeek: $dayOfWeek")
+            cursor = cursor.plusDays(1)
+        }
+
+        return streakDays
+    }
+
+    /**
+     * Gets the start and end dates for the 5-week streak calendar.
+     * @return Pair of (startDate, endDate) as LocalDate objects
+     */
+    private fun getFiveWeeksStartAndEndDate(): Pair<LocalDate, LocalDate> {
+        val today = LocalDate.now(ZoneOffset.UTC)
+        val endDate = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
+        val startDate = endDate.minusDays(34) // 5 weeks = 35 days, so start is 34 days before
+
+        return Pair(startDate, endDate)
+    }
 }
+

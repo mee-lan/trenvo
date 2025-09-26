@@ -10,7 +10,8 @@ data class WorkoutEntity (
     val workoutIndex: Int=0,
     val name: String,
     val dateTime: Long,
-    val hasStarted: Boolean
+    val hasStarted: Boolean,
+    val duration:String
 )
 
 

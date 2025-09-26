@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +92,7 @@ import com.example.fitness.ui.theme.TinyPadding
 import com.example.fitness.ui.theme.TinySize
 import com.google.type.DateTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.lang.Math.floorDiv
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -114,13 +116,27 @@ fun ActiveWorkoutScreen(
             set.isCompleted
         }
     }
+    val coroutineScope = rememberCoroutineScope()
+
 
     ActiveWorkoutScreenContent(
         onBackButtonClick = {
 //            viewModel.clearActive
             navController.popBackStack()
         },
-        onWorkoutComplete = {},
+        onWorkoutComplete = {duration->
+            coroutineScope.launch {
+                viewModel.onWorkoutComplete(duration)
+            }
+
+            navController.navigate("home"){
+                popUpTo("home"){
+                    inclusive=false
+                }
+                launchSingleTop=true
+            }
+
+        },
         workout = workoutState.value ?: Workout(),
         onAddSet = { exerciseIndex ->
             viewModel.addSet(exerciseIndex)
@@ -151,7 +167,7 @@ fun ActiveWorkoutScreen(
 @Composable
 fun ActiveWorkoutScreenContent(
     onBackButtonClick: ()->Unit,
-    onWorkoutComplete: () -> Unit,
+    onWorkoutComplete: (String) -> Unit,
     onAddSet : (Int)->Unit,
     onDeleteSet : (Int)->Unit,
     onUpdateWeight : (Float?,Int,Int)->Unit,
@@ -162,6 +178,7 @@ fun ActiveWorkoutScreenContent(
     onSetComplete: (Int,Int)->Unit,
     onAddNewExercise: ()->Unit
     ) {
+    var timeElapsed by rememberSaveable { mutableStateOf("00:00") }
     Scaffold(
         topBar = {
             Column {
@@ -200,7 +217,6 @@ fun ActiveWorkoutScreenContent(
                         Spacer(Modifier.width(SmallPadding))
 
 
-                        var timeElapsed by rememberSaveable { mutableStateOf("00:00") }
 
                         LaunchedEffect(Unit) {
                             while (true) {
@@ -308,7 +324,9 @@ fun ActiveWorkoutScreenContent(
                 Spacer(Modifier.height(ExtraLargePadding))
 
                 WorkoutCompleteButton(
-                    onWorkoutComplete = {}
+                    onWorkoutComplete = {
+                        onWorkoutComplete(timeElapsed)
+                    }
                 )
             }
 

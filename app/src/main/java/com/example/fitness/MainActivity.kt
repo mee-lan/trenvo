@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
@@ -50,6 +51,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.TimeZone
 import javax.inject.Inject
 
 
@@ -72,44 +74,99 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         lifecycleScope.launch {
+//            Log.d("Recent Workouts", " ${workoutRepo.getRecentWorkouts()}")
 //
+//                workoutRepo.getLastThirtyFiveDaysWorkout()
 
-            workoutRepo.addWorkoutLocal(
-                workout = Workout(
-                    name = "Leg Day",
+            //add 10 workouts at 10 different past days to check streak logic
+            for (i in 1..10) {
+
+
+                val calendar = java.util.Calendar.getInstance()
+                calendar.add(java.util.Calendar.DAY_OF_YEAR, -i * 3) // Subtract i*3 days
+
+                //convert the zone to utc
+                calendar.timeZone = TimeZone.getTimeZone("UTC")
+
+                val pastDate = calendar.time
+
+                val W = Workout(
+                    name = "Workout on ${pastDate.toString()}",
                     exercises = listOf(
                         Exercise(
-                            index = 0,
-                            name = "Squats",
-                            type = "Legs",
+                            index = i,
+                            name = "Push Ups $i",
+                            type = "Chest",
                             sets = listOf(
                                 WorkoutSet(
-                                    setNumber = 1, reps = 10, weight = 20.0f
+                                    setNumber = 1, reps = 15, weight = 0.0f
                                 ),
                                 WorkoutSet(
-                                    setNumber = 2, reps = 10, weight = 30.0f
-                                )
-                            ),
-                        ),
-                        Exercise(
-                            index=1,
-                            name = "Lunges",
-                            type = "Legs",
-                            sets = listOf(
-                                WorkoutSet(
-                                    setNumber = 1, reps = 10, weight = 20.0f
-                                ),
-                                WorkoutSet(
-                                    setNumber = 2, reps = 10, weight = 30.0f
+                                    setNumber = 2, reps = 12, weight = 0.0f
                                 )
                             ),
                         )
-                    )
+                    ),
+
+
+                    //convert to date to firebase timestamp
+                    dateTime = com.google.firebase.Timestamp(pastDate)
+
+
+//                    dateTime = pastDate.seconds.toLong()
                 )
-            )
 
+                workoutRepo.addWorkoutLocal(
+                    workout = W
+                )
+            }
 
-            Log.d("GET WORKOUT", "workout: ${workoutRepo.getWorkoutById(1).toString()} ")
+//            workoutRepo.addWorkout(
+//                W
+//            )
+            val workouts = workoutRepo.getLastThirtyFiveDaysWorkout()
+            val streakdata = workoutRepo.generateStreakData(workouts)
+
+            Log.d("STREAK", "onCreate: ${streakdata.size} ")
+
+//
+//
+//            workoutRepo.addWorkoutLocal(
+//                workout = Workout(
+//                    name = "Leg Day",
+//                    exercises = listOf(
+//                        Exercise(
+//                            index = 0,
+//                            name = "Squats",
+//                            type = "Legs",
+//                            sets = listOf(
+//                                WorkoutSet(
+//                                    setNumber = 1, reps = 10, weight = 20.0f
+//                                ),
+//                                WorkoutSet(
+//                                    setNumber = 2, reps = 10, weight = 30.0f
+//                                )
+//                            ),
+//                        ),
+//                        Exercise(
+//                            index=1,
+//                            name = "Lunges",
+//                            type = "Legs",
+//                            sets = listOf(
+//                                WorkoutSet(
+//                                    setNumber = 1, reps = 10, weight = 20.0f
+//                                ),
+//                                WorkoutSet(
+//                                    setNumber = 2, reps = 10, weight = 30.0f
+//                                )
+//                            ),
+//                        )
+//                    )
+//                )
+//            )
+//
+//
+//            Log.d("GET WORKOUT", "workout: ${workoutRepo.getWorkoutById(1).toString()} ")
         }
 
         Log.d("SAVED USER", "createWorkout: ")
@@ -127,52 +184,6 @@ class MainActivity : ComponentActivity() {
                             viewmodel.loadUser(userId!!)
                             Log.d("LOGIN", "\"LOGIN SUCCESS! userId: $userId\"")
 
-                            lifecycleScope.launch {
-//                                try {
-//                                    userRepo.updateUserData(
-//                                        name = "John Doe",
-//                                        age = 30,
-//                                        weight = 70.5f,
-//                                        height = 175.0f
-//                                    )
-//                                    Log.d("USER_DATA", "User updated successfully")
-//
-//                                    val userdata = userRepo.getUserData()
-//                                    Log.d("USER_DATA", "User data: ${userdata} ")
-//
-//                                } catch (e: Exception) {
-//                                    Log.e("USER_DATA", "Error fetching workouts", e)
-//                                }
-
-
-//                                try {
-//                                    val workout = Workout(
-//                                        name = "Push",
-//                                        exercises = listOf(
-//                                            Exercise(
-//                                            name = "Dumbbell Bench Press",
-//                                            sets = 3,
-//                                            reps = 10),
-//                                            Exercise(
-//                                                name = "T bar row",
-//                                                sets = 3,
-//                                                reps = 10),
-//                                        )
-//                                    )
-//
-//                                    workoutRepo.addWorkout(workout)
-//
-//                                    Log.d("WORKOUT_DATA", "WORKOUT updated successfully")
-//
-//                                    val workouts = workoutRepo.getWorkouts()
-//                                    Log.d("WORKOUT_DATA", "User data: ${workouts.first().exercises[0]} ")
-//
-//                                } catch (e: Exception) {
-//                                    Log.e("WORKOUT_DATA", "Error fetching workouts", e)
-//                                }
-
-
-                            }
                         },
 
 
@@ -190,6 +201,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             FitnessTheme {
+
+                val coroutineScope = rememberCoroutineScope()
 
                 val navController = rememberNavController()
 //
@@ -245,6 +258,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(route = "home") {
+
+                            LaunchedEffect(key1 = Unit) {
+                                viewmodel.fetchRecentWorkouts()
+                                viewmodel.fetchStreakData()
+                            }
+
+
 
                         HomeScreen(
                             viewModel = viewmodel,

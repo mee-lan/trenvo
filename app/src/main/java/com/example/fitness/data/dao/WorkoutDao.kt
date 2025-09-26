@@ -45,4 +45,17 @@ interface WorkoutDao {
     suspend fun getWorkoutById(workoutId:Long): WorkoutWithExercises?
 
 
+    @Query("select * from workouts order by dateTime desc LIMIT 5")
+    suspend fun getRecentWorkouts():List<WorkoutWithExercises>?
+
+    @Query("""
+    SELECT * FROM workouts 
+    WHERE dateTime BETWEEN :startDate AND :endDate order by dateTime desc
+""")
+    suspend fun getWorkoutsInRange(
+        startDate: Long,
+        endDate: Long
+    ): List<WorkoutWithExercises>?
+
+
 }

@@ -1,0 +1,100 @@
+package com.example.fitness.data
+
+import com.example.fitness.data.relations.WorkoutWithExercises
+import com.example.fitness.model.Exercise
+import com.example.fitness.model.Workout
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Calendar
+import java.util.TimeZone
+
+fun convertWorkoutEntityToWorkoutModel(workoutWithExercisesList: List<WorkoutWithExercises>):List<Workout>{
+
+    return workoutWithExercisesList.map { workoutWithExercises ->
+        Workout(
+            name = workoutWithExercises.workout.name,
+            dateTime = workoutWithExercises.workout.dateTime.let { dateTime ->
+                com.google.firebase.Timestamp(dateTime, 0)
+            },
+            duration = workoutWithExercises.workout.duration,
+            hasStarted = workoutWithExercises.workout.hasStarted,
+            exercises = workoutWithExercises.exercise.map { exerciseWithSets ->
+                Exercise(
+                    index = exerciseWithSets.exercise.exerciseIndex,
+                    name = exerciseWithSets.exercise.name,
+                    type = exerciseWithSets.exercise.type,
+                    noOfSets = exerciseWithSets.exercise.noOfSets,
+                    sets = exerciseWithSets.sets.map { set ->
+                        com.example.fitness.model.WorkoutSet(
+                            setNumber = set.setNumber,
+                            reps = set.reps,
+                            weight = set.weight,
+                            isCompleted = set.isCompleted,
+                        )
+
+                    }
+                )
+            }
+        )
+    }
+}
+
+
+fun convertSingleWorkoutEntityToWorkoutModel(workoutWithExercises: WorkoutWithExercises):Workout{
+
+        return Workout(
+            name = workoutWithExercises.workout.name,
+            dateTime = workoutWithExercises.workout.dateTime.let { dateTime ->
+                com.google.firebase.Timestamp(dateTime, 0)
+            },
+            duration = workoutWithExercises.workout.duration,
+            hasStarted = workoutWithExercises.workout.hasStarted,
+            exercises = workoutWithExercises.exercise.map { exerciseWithSets ->
+                Exercise(
+                    index = exerciseWithSets.exercise.exerciseIndex,
+                    name = exerciseWithSets.exercise.name,
+                    type = exerciseWithSets.exercise.type,
+                    noOfSets = exerciseWithSets.exercise.noOfSets,
+                    sets = exerciseWithSets.sets.map { set ->
+                        com.example.fitness.model.WorkoutSet(
+                            setNumber = set.setNumber,
+                            reps = set.reps,
+                            weight = set.weight,
+                            isCompleted = set.isCompleted,
+                        )
+
+                    }
+                )
+            }
+        )
+
+}
+
+
+// Gets the 5 Weeks Window of Start and End Date in milliseconds
+// End date is the upcoming Saturday
+// Start date is 34 days before the end date
+
+
+    fun getFiveWeeksStartAndEndDate(): Pair<Long, Long> {
+        // Current date in UTC
+        val today = Instant.now().atZone(ZoneOffset.UTC).toLocalDate()
+
+        // Go to upcoming Saturday (or today if Saturday)
+        val endDateLocal = today.with(DayOfWeek.SATURDAY)
+            .let { if (it.isBefore(today)) it.plusWeeks(1) else it } // ensure not before today
+
+        // Start date 34 days before end
+        val startDateLocal = endDateLocal.minusDays(34)
+
+        // Convert to epoch millis
+        val startMillis = startDateLocal.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        val endMillis = endDateLocal.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+
+        return Pair(startMillis, endMillis)
+    }
+
+
+
+

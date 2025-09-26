@@ -7,7 +7,7 @@ data class Workout(
     val exercises: List<Exercise> = emptyList(),
     val hasStarted: Boolean=false,
     val dateTime: Timestamp = Timestamp.now(), // store as timestamp
-
+    val duration: String="00:00"
 )
 
 data class Exercise(
