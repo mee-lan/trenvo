@@ -3,7 +3,6 @@ package com.example.fitness.ui.screens
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,33 +16,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChangeHistory
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Man
-import androidx.compose.material.icons.filled.NotInterested
-import androidx.compose.material.icons.filled.NoteAdd
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.outlined.AddChart
-import androidx.compose.material.icons.outlined.AddCircle
-import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,11 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
-import androidx.navigation.NavOptionsBuilder
 import coil.compose.AsyncImage
 import com.example.fitness.R
 import com.example.fitness.model.Exercise
@@ -77,13 +61,10 @@ import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.model.CardData
-import com.example.fitness.ui.theme.ExtraExtraExtraLargeSize
 import com.example.fitness.ui.theme.ExtraExtraLargeSize
-import com.example.fitness.ui.theme.ExtraExtraTinySize
-import com.example.fitness.ui.theme.ExtraLargeSize
-import com.example.fitness.ui.theme.ExtraTinyPadding
 import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
+import com.example.fitness.ui.theme.Gray
 import com.example.fitness.ui.theme.LargePadding
 import com.example.fitness.ui.theme.LargeSize
 import com.example.fitness.ui.theme.MediumPadding
@@ -93,9 +74,6 @@ import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
 import com.example.fitness.ui.theme.TinySize
 import com.example.fitness.ui.theme.Tiny_SmallSize
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -112,7 +90,11 @@ fun HomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val streakData = viewModel.streakData.collectAsState()
     val allWorkouts = viewModel.allWorkouts.collectAsState()
+    val currentWorkout = viewModel.currentWorkout.collectAsState()
+    val workoutStarted = currentWorkout.value?.hasStarted ?: false
 
+
+    Log.d("Streak Data", "streak: $streakData ")
     val thisWeekWorkoutCount = streakData.value?.takeLast(7)?.sumOf { streak ->
         if (streak.isActive) streak.count else 0
     } ?: 0
@@ -126,7 +108,11 @@ fun HomeScreen(
             ) "Total Workout" else "Total Workouts",
             icon = Icons.Default.Done
         ),
-        CardData(mainText = "$thisWeekWorkoutCount", bodyText = "This Week", icon = Icons.Default.Man),
+        CardData(
+            mainText = "$thisWeekWorkoutCount",
+            bodyText = "This Week",
+            icon = Icons.Default.Man
+        ),
         CardData(
             mainText = "${(thisWeekWorkoutCount / 6.0 * 100).roundToInt()}%",
             bodyText = "Weekly Goal",
@@ -139,6 +125,12 @@ fun HomeScreen(
     HomeScreenContent(
         user = userState.value,
         onStartNewWorkoutClick = {
+            if (workoutStarted) {
+                navController.navigate(route = "active_workout") {
+                    launchSingleTop = true
+                }
+                return@HomeScreenContent
+            }
 
             coroutineScope.launch {
                 viewModel.createWorkout()
@@ -152,14 +144,20 @@ fun HomeScreen(
         streakData = streakData.value ?: emptyList(),
         onCardClick = { index ->
 
-            viewModel.populateCurrentWorkoutWithIndex(index)
+            viewModel.populateWorkoutDetailWithIndex(index)
             navController.navigate(route = "workout_detail") {
                 launchSingleTop = true
             }
 
         },
         totalWorkouts = allWorkouts.value?.size ?: 0,
-        cardData = cardData
+        cardData = cardData,
+        workoutStarted = workoutStarted,
+        onViewAllClick = {
+            navController.navigate(route = "workout_list") {
+                launchSingleTop = true
+            }
+        }
     )
 }
 
@@ -167,12 +165,14 @@ fun HomeScreen(
 fun HomeScreenContent(
     modifier: Modifier = Modifier,
     user: User?,
+    workoutStarted: Boolean,
     cardData: List<CardData>,
     recentWorkouts: List<Workout>,
     onStartNewWorkoutClick: () -> Unit,
     onCardClick: (Int) -> Unit,
     streakData: List<StreakData>,
-    totalWorkouts: Int
+    totalWorkouts: Int,
+    onViewAllClick : ()->Unit
 ) {
 
     Scaffold { paddingValues ->
@@ -198,13 +198,15 @@ fun HomeScreenContent(
                 // Main content of the Home Screen goes here
                 TopBar(
                     userId = user?.userId ?: "",
-                    imageUrl = user?.photoUrl ?: ""
+                    imageUrl = user?.photoUrl ?: "",
+                    workoutStarted = workoutStarted
                 )
                 Spacer(modifier = Modifier.height(LargePadding))
                 Dashboard(
                     onStartNewWorkoutClick = onStartNewWorkoutClick,
                     totalWorkouts = totalWorkouts,
-                    cardData = cardData
+                    cardData = cardData,
+                    workoutStarted = workoutStarted
                 )
                 Spacer(Modifier.height(LargePadding))
 
@@ -215,11 +217,33 @@ fun HomeScreenContent(
 
                 Spacer(Modifier.height(LargePadding))
 
-                Text(
-                    text = "Recent Workouts",
-                    textAlign = TextAlign.Start,
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
-                )
+
+                ) {
+                    Text(
+                        text = "Recent Workouts",
+                        textAlign = TextAlign.Start,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable{
+                            onViewAllClick()
+                        }
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.List, contentDescription = null, tint = Gray)
+
+                        Spacer(Modifier.width(SmallPadding))
+
+                        Text(
+                            text = "View All",
+                            textAlign = TextAlign.Start,
+                            style = MaterialTheme.typography.bodyMedium)
+
+                    }
+                }
 
                 Spacer(Modifier.height(SmallPadding))
 
@@ -549,7 +573,6 @@ fun WorkoutsDetail(
         Spacer(Modifier.height(SmallPadding))
 
         WorkoutCard(
-            onStartNewWorkoutClick = { onStartNewWorkoutClick() },
             workout = workout,
             onCardClick = { onCardClick() }
         )
@@ -558,16 +581,10 @@ fun WorkoutsDetail(
 
 @Composable
 fun WorkoutCard(
-    onStartNewWorkoutClick: () -> Unit,
     onCardClick: () -> Unit,
     workout: Workout
 
 ) {
-
-//    Log.d("RECENT_WORKOUTS_SIZE", "SIZE ${recentWorkouts?.size} ")
-
-//    recentWorkouts?.forEach { workout ->
-
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth(1f)
@@ -604,7 +621,7 @@ fun WorkoutCard(
 
                 ) {
                     Text(
-                        "Completed",
+                        text= if (workout.isCompleted) "Completed" else "Incomplete",
                         modifier = Modifier.padding(horizontal = SmallPadding),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary
@@ -674,6 +691,7 @@ private fun PrevHomeScreen() {
                 photoUrl = "www.google.com"
             ),
             totalWorkouts = 19,
+            workoutStarted = true,
             onStartNewWorkoutClick = {},
             streakData = emptyList(),
 //            streakData = listOf(
@@ -701,7 +719,6 @@ private fun PrevHomeScreen() {
 //
 //                ),
             onCardClick = {},
-            recentWorkouts = emptyList(),
 //            modifier = TODO(),
             cardData = listOf(
                 CardData(
@@ -714,73 +731,74 @@ private fun PrevHomeScreen() {
                     mainText = "23%",
                     bodyText = "Weekly Goal",
                     icon = Icons.Default.ChangeHistory
+                )
+            ),
+                recentWorkouts = listOf(
+                    Workout(
+                        name = "Leg Day",
+                        exercises = listOf(
+                            Exercise(
+                                index = 0,
+                                name = "Squats",
+                                type = "Legs",
+                                sets = listOf(
+                                    WorkoutSet(
+                                        setNumber = 1, reps = 10, weight = 20.0f
+                                    ),
+                                    WorkoutSet(
+                                        setNumber = 2, reps = 10, weight = 30.0f
+                                    )
+                                ),
+                            ),
+                            Exercise(
+                                index = 1,
+                                name = "Lunges",
+                                type = "Legs",
+                                sets = listOf(
+                                    WorkoutSet(
+                                        setNumber = 1, reps = 10, weight = 20.0f
+                                    ),
+                                    WorkoutSet(
+                                        setNumber = 2, reps = 10, weight = 30.0f
+                                    )
+                                ),
+                            )
+                        )
+                    ),
+                    Workout(
+                        name = "ChestDay",
+                        exercises = listOf(
+                            Exercise(
+                                index = 0,
+                                name = "Squats",
+                                type = "Legs",
+                                sets = listOf(
+                                    WorkoutSet(
+                                        setNumber = 1, reps = 10, weight = 20.0f
+                                    ),
+                                    WorkoutSet(
+                                        setNumber = 2, reps = 10, weight = 30.0f
+                                    )
+                                ),
+                            ),
+                            Exercise(
+                                index = 1,
+                                name = "Lunges",
+                                type = "Legs",
+                                sets = listOf(
+                                    WorkoutSet(
+                                        setNumber = 1, reps = 10, weight = 20.0f
+                                    ),
+                                    WorkoutSet(
+                                        setNumber = 2, reps = 10, weight = 30.0f
+                                    )
+                                ),
+                            )
+                        )
+                    )
                 ),
-//            recentWorkouts = listOf(
-//                Workout(
-//                    name = "Leg Day",
-//                    exercises = listOf(
-//                        Exercise(
-//                            index = 0,
-//                            name = "Squats",
-//                            type = "Legs",
-//                            sets = listOf(
-//                                WorkoutSet(
-//                                    setNumber = 1, reps = 10, weight = 20.0f
-//                                ),
-//                                WorkoutSet(
-//                                    setNumber = 2, reps = 10, weight = 30.0f
-//                                )
-//                            ),
-//                        ),
-//                        Exercise(
-//                            index = 1,
-//                            name = "Lunges",
-//                            type = "Legs",
-//                            sets = listOf(
-//                                WorkoutSet(
-//                                    setNumber = 1, reps = 10, weight = 20.0f
-//                                ),
-//                                WorkoutSet(
-//                                    setNumber = 2, reps = 10, weight = 30.0f
-//                                )
-//                            ),
-//                        )
-//                    )
-//                ),
-//                Workout(
-//                    name = "ChestDay",
-//                    exercises = listOf(
-//                        Exercise(
-//                            index = 0,
-//                            name = "Squats",
-//                            type = "Legs",
-//                            sets = listOf(
-//                                WorkoutSet(
-//                                    setNumber = 1, reps = 10, weight = 20.0f
-//                                ),
-//                                WorkoutSet(
-//                                    setNumber = 2, reps = 10, weight = 30.0f
-//                                )
-//                            ),
-//                        ),
-//                        Exercise(
-//                            index = 1,
-//                            name = "Lunges",
-//                            type = "Legs",
-//                            sets = listOf(
-//                                WorkoutSet(
-//                                    setNumber = 1, reps = 10, weight = 20.0f
-//                                ),
-//                                WorkoutSet(
-//                                    setNumber = 2, reps = 10, weight = 30.0f
-//                                )
-//                            ),
+            onViewAllClick = {}
             )
-        )
-//                    )
-//                )
-//            )
-//        )
     }
 }
 
@@ -789,7 +807,8 @@ private fun PrevHomeScreen() {
 fun Dashboard(
     onStartNewWorkoutClick: () -> Unit,
     totalWorkouts: Int,
-    cardData: List<CardData>
+    cardData: List<CardData>,
+    workoutStarted: Boolean
 ) {
 
 
@@ -857,13 +876,14 @@ fun Dashboard(
 
         ) {
 
+
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(0.5f)
             ) {
                 Icon(
-                    Icons.Filled.Add,
+                    if (!workoutStarted) Icons.Filled.Add else Icons.AutoMirrored.Filled.KeyboardReturn,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
@@ -872,7 +892,7 @@ fun Dashboard(
                 )
                 Spacer(Modifier.width(SmallPadding))
                 Text(
-                    "Start New Workout",
+                    text = if (!workoutStarted) "Start New Workout" else "Continue Workout",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimary
                 )
@@ -888,7 +908,8 @@ fun Dashboard(
 fun TopBar(
     modifier: Modifier = Modifier,
     userId: String,
-    imageUrl: String
+    imageUrl: String,
+    workoutStarted: Boolean
 ) {
     Column {
         Row(
@@ -920,7 +941,7 @@ fun TopBar(
                         modifier = Modifier.padding(start = MediumPadding)
                     )
                     Text(
-                        text = "Ready to train?",
+                        text = if (workoutStarted) "You have a workout in progress..." else "Ready to train?",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = MediumPadding)
                     )
@@ -929,7 +950,7 @@ fun TopBar(
                 Icon(
                     Icons.AutoMirrored.Filled.ExitToApp,
                     contentDescription = "Logout",
-                    modifier = Modifier.padding(end = SmallPadding)
+                    modifier = Modifier.padding()
                 )
             }
         }
@@ -938,5 +959,6 @@ fun TopBar(
 
     }
 }
+
 
 

@@ -1,8 +1,6 @@
 package com.example.fitness.ui
 
 import android.util.Log
-import androidx.compose.runtime.remember
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fitness.data.UserRepository
@@ -13,17 +11,11 @@ import com.example.fitness.model.User
 import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.data.exercises
-import com.google.type.DateTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Date
 import javax.inject.Inject
 
 //private val HomeScreenViewModel.repository: Any
@@ -41,6 +33,9 @@ open class HomeScreenViewModel @Inject constructor(
 
     private val _currentWorkout = MutableStateFlow<Workout?>(null)
     val currentWorkout = _currentWorkout.asStateFlow()
+
+    private val _workoutDetail = MutableStateFlow<Workout?>(null)
+    val workoutDetail = _workoutDetail.asStateFlow()
 
     private  val _allWorkouts = MutableStateFlow<List<Workout>?>(null)
     val allWorkouts = _allWorkouts.asStateFlow()
@@ -101,9 +96,11 @@ open class HomeScreenViewModel @Inject constructor(
         )
     }
 
-    fun populateCurrentWorkoutWithIndex(workoutId:Int){
+    fun populateWorkoutDetailWithIndex(workoutId:Int){
         val workout = recentWorkouts.value?.get(workoutId)
-        _currentWorkout.value=workout
+        _workoutDetail.value=workout
+        Log.d("WORKOUT", "populateWorkoutDetailWithIndex: ${workout.toString()}")
+        Log.d("WORKOUT_DETAIL", "populateWorkoutDetailWithIndex: ${_workoutDetail.value} ")
     }
 
     suspend fun updateWorkoutName(
@@ -233,7 +230,7 @@ open class HomeScreenViewModel @Inject constructor(
         Log.d("REPS", "GOT reps $reps, setindex $setIndex, exerciseindex $exerciseIndex: ")
         _currentWorkout.update { workout ->
             workout?.copy(
-                exercises = workout.exercises.mapIndexed { index,exercise ->
+                exercises = workout.exercises.mapIndexed { index, exercise ->
                     if (exerciseIndex == index) {
                         exercise.copy(
                             sets = exercise.sets.mapIndexed { idx, set ->
@@ -255,7 +252,7 @@ open class HomeScreenViewModel @Inject constructor(
     ) {
         _currentWorkout.update { workout ->
             workout?.copy(
-                exercises = workout.exercises.mapIndexed { index,exercise ->
+                exercises = workout.exercises.mapIndexed { index, exercise ->
                     if (exerciseIndex == index) {
                         exercise.copy(
                             sets = exercise.sets.mapIndexed { idx, set ->
@@ -303,10 +300,11 @@ open class HomeScreenViewModel @Inject constructor(
 
 
     suspend fun onWorkoutComplete(
-        duration:String
+        duration:String,
+        isCompleted: Boolean
     ){
 //        userRepository.
-        val snapshot = _currentWorkout.value?.copy(duration = duration)
+        val snapshot = _currentWorkout.value?.copy(duration = duration, isCompleted = isCompleted)
         if (snapshot!=null) {
             val workoutId = workoutRepository.addWorkoutLocal(
                 snapshot

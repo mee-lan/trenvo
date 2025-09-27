@@ -73,6 +73,7 @@ class WorkoutRepository @Inject constructor(
             dateTime = workout.dateTime.seconds,
             hasStarted = workout.hasStarted,
             duration = workout.duration,
+            isComplete = workout.isCompleted
         )
         val exercisesWithSets = workout.exercises.map { exercise ->
             Pair(
@@ -128,9 +129,12 @@ class WorkoutRepository @Inject constructor(
         val startDate = startAndEndDatePair.first
         val endDate = startAndEndDatePair.second
 
+        val zone = ZoneId.systemDefault()
+
+
         // Convert LocalDate to seconds since epoch (start of day UTC)
-        val startSeconds = startDate.atStartOfDay(ZoneOffset.UTC).toEpochSecond()
-        val endSeconds = endDate.atStartOfDay(ZoneOffset.UTC).toEpochSecond()
+        val startSeconds = startDate.atStartOfDay(zone).toEpochSecond()
+        val endSeconds = endDate.plusDays(1).atStartOfDay(zone).toEpochSecond() - 1
 
         val workoutWithExercisesList =
             roomdb.workoutDao().getWorkoutsInRange(startDate = startSeconds, endDate = endSeconds)
@@ -150,8 +154,10 @@ class WorkoutRepository @Inject constructor(
 //    fun convertToStreak
 
     fun generateStreakData(workouts: List<Workout>): List<StreakData> {
-        val today = LocalDate.now(ZoneOffset.UTC)
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
         val endDate = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
+
         val startDate = endDate.minusDays(34)
 
         // Defensive: filter out invalid timestamps (e.g., 0 or negative)
@@ -159,13 +165,14 @@ class WorkoutRepository @Inject constructor(
             try {
                 if (workout.dateTime.seconds > 0) {
                     Instant.ofEpochSecond(workout.dateTime.seconds)
-                        .atZone(ZoneOffset.UTC)
+                        .atZone(zone)
                         .toLocalDate()
                 } else null
             } catch (e: Exception) {
                 null
             }
         }
+        Log.d("Workout Dates", "workout dates: $workoutDates ")
 
 //        Log.d("STREAK_DEBUG", "Workout dates: $workoutDates")
 //        Log.d("STREAK_DEBUG", "Streak range: $startDate to $endDate")
@@ -174,7 +181,7 @@ class WorkoutRepository @Inject constructor(
         var cursor = startDate
 
         while (!cursor.isAfter(endDate)) {
-            val dayMillis = cursor.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val dayMillis = cursor.atStartOfDay(zone).toInstant().toEpochMilli()
 
 
             val count = workoutDates.count { it.isEqual(cursor) }
@@ -217,7 +224,7 @@ class WorkoutRepository @Inject constructor(
      * @return Pair of (startDate, endDate) as LocalDate objects
      */
     private fun getFiveWeeksStartAndEndDate(): Pair<LocalDate, LocalDate> {
-        val today = LocalDate.now(ZoneOffset.UTC)
+        val today = LocalDate.now(ZoneId.systemDefault())
         val endDate = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
         val startDate = endDate.minusDays(34) // 5 weeks = 35 days, so start is 34 days before
 

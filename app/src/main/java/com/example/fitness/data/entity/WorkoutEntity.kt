@@ -7,11 +7,11 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "workouts")
 data class WorkoutEntity (
     @PrimaryKey(autoGenerate = true)val workoutId:Long=0,
-    val workoutIndex: Int=0,
     val name: String,
     val dateTime: Long,
     val hasStarted: Boolean,
-    val duration:String
+    val duration:String,
+    val isComplete: Boolean
 )
 
 

@@ -1,12 +1,8 @@
 package com.example.fitness.ui.screens
 
 import android.annotation.SuppressLint
-import android.graphics.Color.alpha
 import android.util.Log
-import android.widget.ProgressBar
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,40 +17,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChangeHistory
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Man
-import androidx.compose.material.icons.filled.NotInterested
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NotInterested
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -62,10 +42,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,9 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -90,28 +66,21 @@ import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.data.exercises
 import com.example.fitness.ui.model.CardData
 import com.example.fitness.ui.theme.ExtraLargePadding
-import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.FitnessThemeColors
 import com.example.fitness.ui.theme.Gray
 import com.example.fitness.ui.theme.LargePadding
-import com.example.fitness.ui.theme.LargeSize
 import com.example.fitness.ui.theme.MediumPadding
 import com.example.fitness.ui.theme.MediumSize
-import com.example.fitness.ui.theme.MediumTinySize
 import com.example.fitness.ui.theme.SmallPadding
 import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
 import com.example.fitness.ui.theme.TinySize
-import com.google.type.DateTime
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.lang.Math.floorDiv
-import java.time.LocalDateTime
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.max
-import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 
 @Composable
@@ -119,7 +88,9 @@ fun WorkoutDetailScreen(
     viewModel: HomeScreenViewModel,
     navController: NavController
 ) {
-    val workoutState = viewModel.currentWorkout.collectAsState()
+
+    val workoutState = viewModel.workoutDetail.collectAsState()
+
 
     val totalSets = workoutState.value?.exercises?.sumOf { it.noOfSets } ?: 0
 
@@ -129,26 +100,18 @@ fun WorkoutDetailScreen(
             set.isCompleted
         }
     }
+
+    Log.d("WORKOUT_STATE", "WorkoutDetailScreen: ${workoutState.value} ")
+    Log.d("WORKOUT_STATE", "total sets $totalSets completed $completedSets: ")
+
     val coroutineScope = rememberCoroutineScope()
 
 
     WorkoutDetailScreenContent(
         onBackButtonClick = {
-//            viewModel.clearActive
             navController.popBackStack()
         },
-        onWorkoutComplete = { duration ->
-            coroutineScope.launch {
-                viewModel.onWorkoutComplete(duration)
-            }
-
-            navController.navigate("home") {
-                popUpTo("home") {
-                    inclusive = false
-                }
-                launchSingleTop = true
-            }
-
+        onWorkoutComplete = {
         },
         workout = workoutState.value ?: Workout(),
         onAddSet = { exerciseIndex ->
@@ -201,12 +164,15 @@ fun WorkoutDetailScreenContent(
 ) {
     var timeElapsed by rememberSaveable { mutableStateOf("00:00") }
 
-    val totalVolume: Double = workout.exercises.sumOf { exercise ->
+    var totalVolume: Double = workout.exercises.sumOf { exercise ->
         exercise.sets.sumOf { set ->
             // Calculates the volume for a single set
-            if(set.isCompleted) set.reps * set.weight.toDouble() else 0.0
+            if (set.isCompleted) set.reps * set.weight.toDouble() else 0.0
         }
     }
+    totalVolume = String.format("%.2f", totalVolume).toDouble()
+    val formatter = DateTimeFormatter.ofPattern("EEE MMM dd, hh:mm a") // hh for 12-hour format
+
 
     val cardData = listOf(
         CardData(
@@ -214,8 +180,16 @@ fun WorkoutDetailScreenContent(
             bodyText = "Sets Completed",
             icon = Icons.Default.Done
         ),
-        CardData(mainText = "${workout.exercises.size}", bodyText = "Exercises",icon = Icons.Default.Man),
-        CardData(mainText = "$totalVolume", bodyText = "Total Volume",icon = Icons.Default.ChangeHistory)
+        CardData(
+            mainText = "${workout.exercises.size}",
+            bodyText = "Exercises",
+            icon = Icons.Default.Man
+        ),
+        CardData(
+            mainText = "$totalVolume",
+            bodyText = "Total Volume",
+            icon = Icons.Default.ChangeHistory
+        )
 
     )
 
@@ -232,12 +206,12 @@ fun WorkoutDetailScreenContent(
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
                             )
                             Text(
-                                text = DateTimeFormatter.ofPattern("EEE MMM dd, HH:mm a").format(
-                                    workout.dateTime.toDate().toInstant()
-                                        .atZone(ZoneId.systemDefault()).toLocalDateTime()
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                text = workout.dateTime.seconds.let { epochSeconds ->
+                                    Instant.ofEpochSecond(epochSeconds)
+                                        .atZone(ZoneId.systemDefault())
+                                        .toLocalDateTime()
+                                        .format(formatter)
+                                },
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -438,6 +412,7 @@ fun WorkoutDetailScreenContent(
         }
     }
 }
+
 
 @Composable
 fun WorkoutDetailCard(

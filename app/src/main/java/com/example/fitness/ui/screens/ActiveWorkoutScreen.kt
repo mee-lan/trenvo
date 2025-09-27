@@ -1,10 +1,6 @@
 package com.example.fitness.ui.screens
 
 import android.annotation.SuppressLint
-import android.graphics.Color.alpha
-import android.util.Log
-import android.widget.ProgressBar
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,26 +9,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,26 +68,19 @@ import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.data.exercises
 import com.example.fitness.ui.theme.ExtraLargePadding
-import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
-import com.example.fitness.ui.theme.Gray
 import com.example.fitness.ui.theme.LargePadding
 import com.example.fitness.ui.theme.LargeSize
 import com.example.fitness.ui.theme.MediumPadding
 import com.example.fitness.ui.theme.MediumSize
-import com.example.fitness.ui.theme.MediumTinySize
 import com.example.fitness.ui.theme.SmallPadding
 import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
 import com.example.fitness.ui.theme.TinySize
-import com.google.type.DateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.lang.Math.floorDiv
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import kotlin.time.Duration
 
 
 @Composable
@@ -116,6 +99,11 @@ fun ActiveWorkoutScreen(
             set.isCompleted
         }
     }
+    val isCompleted = workoutState.value?.exercises?.all { exercise ->
+        exercise.sets.all { set ->
+            set.isCompleted
+        }
+    } ?: false
     val coroutineScope = rememberCoroutineScope()
 
 
@@ -126,7 +114,7 @@ fun ActiveWorkoutScreen(
         },
         onWorkoutComplete = {duration->
             coroutineScope.launch {
-                viewModel.onWorkoutComplete(duration)
+                viewModel.onWorkoutComplete(duration,isCompleted)
             }
 
             navController.navigate("home"){

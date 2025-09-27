@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 @Database(
     entities = [UserEntity::class, UserDataEntity::class, ExerciseEntity::class, WorkoutSetEntity::class, WorkoutEntity::class],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 

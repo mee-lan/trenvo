@@ -46,6 +46,7 @@ import com.example.fitness.ui.screens.ActiveWorkoutScreen
 import com.example.fitness.ui.screens.HomeScreen
 import com.example.fitness.ui.screens.LoginScreen
 import com.example.fitness.ui.screens.WorkoutDetailScreen
+import com.example.fitness.ui.screens.WorkoutListScreen
 import com.example.fitness.ui.screens.WorkoutSelectScreen
 import com.example.fitness.ui.theme.FitnessTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -168,7 +169,7 @@ class MainActivity : ComponentActivity() {
                     composable(route = "home") {
 
                             LaunchedEffect(key1 = Unit) {
-                                viewmodel.clearActiveWorkout()
+//                                viewmodel.clearActiveWorkout()
                                 viewmodel.fetchRecentWorkouts()
                                 viewmodel.fetchStreakData()
                                 viewmodel.fetchAllWorkouts()
@@ -207,6 +208,16 @@ class MainActivity : ComponentActivity() {
                             viewModel = viewmodel,
                             navController = navController
                         )
+                    }
+
+                    composable(route="workout_list") {
+                        LaunchedEffect(key1 = Unit) {
+                            viewmodel.fetchAllWorkouts()
+                        }
+                         WorkoutListScreen(
+                             viewModel = viewmodel,
+                             navController = navController)
+
                     }
                 }
 

@@ -3,12 +3,13 @@ package com.example.fitness.model
 import com.google.firebase.Timestamp
 
 data class Workout(
-    val id:Long=0,
+    val id: Long =0,
+    val isCompleted: Boolean =false,
     val name: String = "",
     val exercises: List<Exercise> = emptyList(),
-    val hasStarted: Boolean=false,
+    val hasStarted: Boolean =false,
     val dateTime: Timestamp = Timestamp.now(), // store as timestamp
-    val duration: String="00:00"
+    val duration: String ="00:00"
 )
 
 data class Exercise(

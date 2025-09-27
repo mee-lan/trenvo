@@ -64,7 +64,7 @@ interface WorkoutDao {
     @Query("delete from workouts where workoutId=:workoutId")
     suspend fun deleteWorkoutById(workoutId: Long):Int //Int here means number of rows affected so if deleted it should be >0 if failed it is 0
 
-    @Query("select * from workouts ")
+    @Query("select * from workouts order by dateTime desc ")
     suspend fun getAllWorkouts():List<WorkoutWithExercises>?
 
 }
