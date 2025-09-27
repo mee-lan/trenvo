@@ -95,6 +95,7 @@ fun HomeScreen(
 
 
     Log.d("Streak Data", "streak: $streakData ")
+
     val thisWeekWorkoutCount = streakData.value?.takeLast(7)?.sumOf { streak ->
         if (streak.isActive) streak.count else 0
     } ?: 0
@@ -846,7 +847,7 @@ fun Dashboard(
 
                         Spacer(modifier = Modifier.height(TinyPadding))
 
-                        Text(
+                         Text(
                             text = card.bodyText,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyMedium

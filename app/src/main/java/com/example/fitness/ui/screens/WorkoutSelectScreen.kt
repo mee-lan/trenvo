@@ -8,38 +8,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Start
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -64,15 +52,11 @@ import androidx.navigation.NavController
 import com.example.fitness.model.Exercise
 import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.data.exercises
-import com.example.fitness.ui.theme.ExtraLargeSize
-import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.Gray
 import com.example.fitness.ui.theme.LargePadding
 import com.example.fitness.ui.theme.LargeSize
-import com.example.fitness.ui.theme.LightGray
 import com.example.fitness.ui.theme.MediumPadding
-import com.example.fitness.ui.theme.MediumSize
 import com.example.fitness.ui.theme.SmallPadding
 import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
@@ -122,7 +106,7 @@ fun WorkoutSelectScreen(
             viewModel.removeSelectedExercise(exerciseIndex)
         },
         onSearchValueChange = {
-            viewModel.updateSearchField(it)
+            viewModel.updateExerciseSearchField(it)
         },
         filteredExercises = filteredExercises.value,
         isNameEmpty = isNameEmpty,

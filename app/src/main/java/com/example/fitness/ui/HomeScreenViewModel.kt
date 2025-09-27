@@ -13,9 +13,14 @@ import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.data.exercises
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 //private val HomeScreenViewModel.repository: Any
@@ -42,6 +47,26 @@ open class HomeScreenViewModel @Inject constructor(
 
     private val _filteredExercise = MutableStateFlow<List<Exercise>>(exercises)
     val filteredExercise = _filteredExercise.asStateFlow()
+
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery = _searchQuery.asStateFlow()
+
+    val filteredWorkouts = combine(_allWorkouts, _searchQuery) { workouts, query ->
+        if (query.isBlank()) workouts
+        else workouts?.filter {
+                it.name.contains(query, ignoreCase = true) ||
+                it.exercises.any { exercise -> exercise.name.contains(query, ignoreCase = true) } ||
+                DateTimeFormatter.ofPattern("EEE MMM dd, HH:mm a").format(it.dateTime.toDate().toInstant()
+                    .atZone(ZoneId.systemDefault()).toLocalDateTime())
+                    .contains(query, ignoreCase = true)
+            }
+
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
 
 
     private val _recentWorkouts = MutableStateFlow<List<Workout>?>(emptyList())
@@ -116,7 +141,7 @@ open class HomeScreenViewModel @Inject constructor(
         }
     }
 
-    fun updateSearchField(
+    fun updateExerciseSearchField(
         searchText: String
     ) {
 //        val filteredExercises = remember(query, exercises) {
@@ -126,6 +151,12 @@ open class HomeScreenViewModel @Inject constructor(
             } else {
                 exercises.filter { it.name.contains(searchText, ignoreCase = true) }
             }
+    }
+
+    fun updateWorkoutSearchField(
+        searchText: String
+    ) {
+        _searchQuery.value = searchText
     }
 
     fun addExercise(
