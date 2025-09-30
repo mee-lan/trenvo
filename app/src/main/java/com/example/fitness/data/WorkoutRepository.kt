@@ -8,9 +8,18 @@ import com.example.fitness.data.entity.WorkoutSetEntity
 import com.example.fitness.model.Exercise
 import com.example.fitness.model.StreakData
 import com.example.fitness.model.Workout
+import com.example.fitness.ui.model.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObjects
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.time.DayOfWeek
 import java.time.Instant
@@ -30,13 +39,22 @@ import kotlin.rem
 class WorkoutRepository @Inject constructor(
     private val auth: FirebaseAuth,
     private val db: FirebaseFirestore,
-    private val roomdb: AppDatabase
+    private val roomdb: AppDatabase,
+    private val userRepository: UserRepository,
 ) {
 
-    suspend fun addWorkout(workout: Workout) {
+    val currentUserId: Flow<String?> = userRepository.getUser()
+        .map { authResult ->
+            (authResult as? AuthResult.Success)?.user?.userId
+        }
+        .distinctUntilChanged()
+
+
+
+    suspend fun addWorkoutRemote(workout: Workout?) {
         val userId = auth.currentUser?.uid
 
-        if (userId != null) {
+        if (userId != null && workout!=null) {
 
             try {
                 db.collection("users").document(userId)
@@ -49,15 +67,21 @@ class WorkoutRepository @Inject constructor(
         }
     }
 
-    suspend fun getWorkouts(): List<Workout> {
+    suspend fun getWorkoutsRemote(): List<Workout> {
 
         val userId = auth.currentUser?.uid ?: return emptyList()
+
+        Log.d("WORKOUTS_REMOTE", "userid: $userId ")
 
         return try {
             val snapshot = db.collection("users").document(userId)
                 .collection("workouts")
                 .get()
                 .await()
+
+            snapshot.documents.forEach { doc ->
+                Log.d("WORKOUTS_REMOTE", "doc.id=${doc.id} data=${doc.data}")
+            }
 
             snapshot.toObjects<Workout>()
         } catch (e: Exception) {
@@ -66,14 +90,37 @@ class WorkoutRepository @Inject constructor(
         }
     }
 
+    suspend fun addWorkoutsFromRemoteToLocal(){
 
-    suspend fun addWorkoutLocal(workout: Workout):Long {
+        val userId = currentUserId.first() ?: return
+
+            val remoteWorkouts = getWorkoutsRemote()
+
+            Log.d("SYNC", "REMOTE: $remoteWorkouts: ")
+
+            remoteWorkouts.forEach { workout ->
+                val existingWorkout =
+                    roomdb.workoutDao().getWorkoutById(workoutId = workout.id, userId = userId)
+                if (existingWorkout == null) {
+                    addWorkoutLocal(workout = workout, userId = userId)
+                    Log.d("SYNC", "Synced workout from remote to local: $workout ")
+                } else {
+                    Log.d("SYNC", "Workout already exists locally, skipping: $workout ")
+                }
+            }
+
+    }
+
+
+    suspend fun addWorkoutLocal(workout: Workout,userId:String):Long {
         val workoutEntity = WorkoutEntity(
+            workoutId = workout.id,
             name = workout.name,
             dateTime = workout.dateTime.seconds,
             hasStarted = workout.hasStarted,
             duration = workout.duration,
-            isComplete = workout.isCompleted
+            isComplete = workout.isCompleted,
+            userId = userId
         )
         val exercisesWithSets = workout.exercises.map { exercise ->
             Pair(
@@ -88,6 +135,7 @@ class WorkoutRepository @Inject constructor(
                         reps = set.reps,
                         weight = set.weight,
                         isCompleted = set.isCompleted,
+
                     )
                 }
             )
@@ -100,31 +148,68 @@ class WorkoutRepository @Inject constructor(
         return workoutId
     }
 
+    suspend fun deleteWorkoutRemote(workoutId:Long){
+        val uid = currentUserId.first()  // suspend until currentUserId emits
+        if (uid.isNullOrEmpty()) return
+        try {
+            val querySnapshot = db.collection("users").document(uid)
+                .collection("workouts")
+                .whereEqualTo("id", workoutId)
+                .get()
+                .await()
+
+            for (document in querySnapshot.documents) {
+                document.reference.delete().await()
+                Log.d("DELETE_REMOTE", "Deleted workout with id $workoutId from remote")
+            }
+        } catch (e: Exception) {
+            Log.e("DELETE_REMOTE", "Error deleting workout with id $workoutId", e)
+        }
+
+    }
+
     suspend fun getWorkoutById(workoutId: Long): Workout? {
+        val uid = currentUserId.first() ?: return null
+
         val workoutWithExercises =
-            roomdb.workoutDao().getWorkoutById(workoutId = workoutId) ?: return null
+            roomdb.workoutDao().getWorkoutById(workoutId = workoutId, userId = uid)
+                ?: return null
 
         return convertSingleWorkoutEntityToWorkoutModel(workoutWithExercises)
-    }
-
-    suspend fun getRecentWorkouts(): List<Workout>? {
-        val workoutWithExercisesList =
-            roomdb.workoutDao().getRecentWorkouts() ?: emptyList()
-
-        return convertWorkoutEntityToWorkoutModel(workoutWithExercisesList)
 
     }
 
-    suspend fun getAllWorkouts(): List<Workout>? {
-        val workoutWithExercisesList =
-            roomdb.workoutDao().getAllWorkouts() ?: emptyList()
-
-        return convertWorkoutEntityToWorkoutModel(workoutWithExercisesList)
-
+    fun getRecentWorkouts(): Flow<List<Workout>> = flow {
+        val uid = currentUserId.first()  // suspend until currentUserId emits
+        if (uid.isNullOrEmpty()) emit(emptyList())
+        else emitAll(
+            roomdb.workoutDao()
+                .getRecentWorkouts(uid)
+                .map { convertWorkoutEntityToWorkoutModel(it) }
+                .distinctUntilChanged()
+        )
     }
 
 
-    suspend fun getLastThirtyFiveDaysWorkout(): List<Workout> {
+
+    fun getAllWorkouts(): Flow<List<Workout>> = flow {
+        val uid = currentUserId.first()  // suspend until userId is available
+        if (uid.isNullOrEmpty()) emit(emptyList())
+        else emitAll(
+            roomdb.workoutDao()
+                .getAllWorkouts(uid)
+                .map { convertWorkoutEntityToWorkoutModel(it) }
+                .distinctUntilChanged()
+        )
+    }
+
+
+
+    suspend fun getLastThirtyFiveDaysWorkout(): List<Workout>? {
+
+        val uid = currentUserId.first() ?: return null
+
+
         val startAndEndDatePair = getFiveWeeksStartAndEndDate()
         val startDate = startAndEndDatePair.first
         val endDate = startAndEndDatePair.second
@@ -137,7 +222,7 @@ class WorkoutRepository @Inject constructor(
         val endSeconds = endDate.plusDays(1).atStartOfDay(zone).toEpochSecond() - 1
 
         val workoutWithExercisesList =
-            roomdb.workoutDao().getWorkoutsInRange(startDate = startSeconds, endDate = endSeconds)
+            roomdb.workoutDao().getWorkoutsInRange(startDate = startSeconds, endDate = endSeconds,userId = uid)
                 ?: emptyList()
 
 //        Log.d("STREAK_DEBUG", "Raw Room data: $workoutWithExercisesList")
@@ -157,25 +242,21 @@ class WorkoutRepository @Inject constructor(
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val endDate = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
-
         val startDate = endDate.minusDays(34)
 
-        // Defensive: filter out invalid timestamps (e.g., 0 or negative)
-        val workoutDates = workouts.mapNotNull { workout ->
+        // Pair each workout with its LocalDate
+        val workoutsWithDate = workouts.mapNotNull { workout ->
             try {
                 if (workout.dateTime.seconds > 0) {
-                    Instant.ofEpochSecond(workout.dateTime.seconds)
+                    val date = Instant.ofEpochSecond(workout.dateTime.seconds)
                         .atZone(zone)
                         .toLocalDate()
+                    date to workout
                 } else null
             } catch (e: Exception) {
                 null
             }
         }
-        Log.d("Workout Dates", "workout dates: $workoutDates ")
-
-//        Log.d("STREAK_DEBUG", "Workout dates: $workoutDates")
-//        Log.d("STREAK_DEBUG", "Streak range: $startDate to $endDate")
 
         val streakDays = mutableListOf<StreakData>()
         var cursor = startDate
@@ -183,11 +264,14 @@ class WorkoutRepository @Inject constructor(
         while (!cursor.isAfter(endDate)) {
             val dayMillis = cursor.atStartOfDay(zone).toInstant().toEpochMilli()
 
+            val workoutsOnDay = workoutsWithDate.filter { it.first.isEqual(cursor) }.map { it.second }
 
-            val count = workoutDates.count { it.isEqual(cursor) }
+            val workoutCount = workoutsOnDay.size
+            val exerciseCount = workoutsOnDay.sumOf { it.exercises.size }
 
-            val isActive = count > 0
-            // Map day: Sunday=1, Monday=2, ..., Saturday=7
+            Log.d("STREAK_DATA", "$workoutCount $exerciseCount: ")
+
+            val isActive = workoutCount > 0
             val dayOfWeek = when (cursor.dayOfWeek) {
                 DayOfWeek.SUNDAY -> 1
                 DayOfWeek.MONDAY -> 2
@@ -197,23 +281,29 @@ class WorkoutRepository @Inject constructor(
                 DayOfWeek.FRIDAY -> 6
                 DayOfWeek.SATURDAY -> 7
             }
+
             streakDays.add(
                 StreakData(
                     dateInMilis = dayMillis,
                     day = dayOfWeek,
                     isActive = isActive,
-                    count =count
+                    workoutCount = workoutCount,
+                    exerciseCount = exerciseCount
                 )
             )
-            Log.d("STREAK_DEBUG", "Streak day: $cursor, millis: $dayMillis, isActive: $isActive, dayOfWeek: $dayOfWeek")
+
             cursor = cursor.plusDays(1)
         }
 
         return streakDays
     }
 
-    suspend fun deleteWorkoutById(workoutId: Long): Boolean{
-        val res= roomdb.workoutDao().deleteWorkoutById(workoutId)
+
+    suspend fun deleteWorkoutById(workoutId: Long): Boolean?{
+        val uid = currentUserId.first() ?: return null
+
+        val res= roomdb.workoutDao().deleteWorkoutById(workoutId=workoutId,userId = uid)
+
 
         Log.d("DELETE", "deleteWorkoutById: $res workoutID: $workoutId")
         return if (res>0) true else false
@@ -231,4 +321,3 @@ class WorkoutRepository @Inject constructor(
         return Pair(startDate, endDate)
     }
 }
-

@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,9 +29,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -45,12 +48,16 @@ import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.screens.ActiveWorkoutScreen
 import com.example.fitness.ui.screens.HomeScreen
 import com.example.fitness.ui.screens.LoginScreen
+import com.example.fitness.ui.screens.LoginScreenContent
 import com.example.fitness.ui.screens.WorkoutDetailScreen
 import com.example.fitness.ui.screens.WorkoutListScreen
 import com.example.fitness.ui.screens.WorkoutSelectScreen
 import com.example.fitness.ui.theme.FitnessTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.TimeZone
@@ -75,27 +82,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        lifecycleScope.launch {
-        }
-
-        Log.d("SAVED USER", "createWorkout: ")
-
-
         auth = Auth(this)
 
         googleSignInLauncher =
             registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+
                 if (result.resultCode == RESULT_OK) {
                     auth.handleSignInResult(
                         data = result.data,
                         onSuccess = { userId ->
+                            if (userId != null) {
+//                                viewmodel.loadUser()
 
-                            viewmodel.loadUser(userId!!)
-                            Log.d("LOGIN", "\"LOGIN SUCCESS! userId: $userId\"")
+                                Log.d("LOGIN", "\"LOGIN SUCCESS! userId: $userId\"")
+                            } else {
+                                println("LOGIN FAILED! userId is null")
+                                Log.e("LOGIN", "LOGIN FAILED! userId is null")
+                            }
 
                         },
-
-
                         onError = { error ->
                             /* show error message */
                             println("LOGIN FAILED! ${error.localizedMessage}")
@@ -108,29 +113,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+
+
         setContent {
             FitnessTheme {
-
-                val coroutineScope = rememberCoroutineScope()
 
                 val navController = rememberNavController()
 //
                 val user by viewmodel.user.collectAsState()
 
-                // 🚀 Navigate when user becomes non-null
+                val workout = viewmodel.currentWorkout.collectAsState()
+
+                Log.d("USER_FRONTEND", "user ${user} workout: ${workout.value}: ")
+
                 LaunchedEffect(user) {
-                    if (user != null) {
-                        navController.navigate("home") {
-                            popUpTo("login") { inclusive = true }
-                        }
-
-
+                    user?.let {
+                        userRepo.addNewUserToLocalDb() // insert if new
+                        workoutRepo.addWorkoutsFromRemoteToLocal() // sync workouts safely
                     }
                 }
 
                 NavHost(
                     navController = navController,
-                    startDestination = "home",
+                    startDestination = if (user != null) "home" else "login",
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
@@ -151,30 +156,20 @@ class MainActivity : ComponentActivity() {
                     composable("login") {
 
                         LoginScreen(
-                            onLoginClick = {
-                                Log.d("CLICK", "onCreate: ")
-                                auth.startGoogleSignIn(
-                                    activity = this@MainActivity,
-                                    launcher = googleSignInLauncher,
-                                    onFailure = {
-                                        println("LOGIN FAILED! ${it.localizedMessage}")
-                                        Log.e("LOGIN", "LOGIN FAILED! ${it.localizedMessage}")
-                                    },
-                                )
-                            }
+                            viewModel = viewmodel,
+                            activity = this@MainActivity,
+                            launcher = googleSignInLauncher
                         )
-
                     }
 
                     composable(route = "home") {
 
-                            LaunchedEffect(key1 = Unit) {
+                        LaunchedEffect(key1 = Unit) {
 //                                viewmodel.clearActiveWorkout()
-                                viewmodel.fetchRecentWorkouts()
-                                viewmodel.fetchStreakData()
-                                viewmodel.fetchAllWorkouts()
+                            viewmodel.fetchStreakData()
+//                            viewmodel.fetchAllWorkouts()
 
-                            }
+                        }
 
 
 
@@ -203,20 +198,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    composable(route="workout_detail") {
+                    composable(route = "workout_detail") {
                         WorkoutDetailScreen(
                             viewModel = viewmodel,
                             navController = navController
                         )
                     }
 
-                    composable(route="workout_list") {
+                    composable(route = "workout_list") {
                         LaunchedEffect(key1 = Unit) {
-                            viewmodel.fetchAllWorkouts()
+//                            viewmodel.fetchAllWorkouts()
                         }
-                         WorkoutListScreen(
-                             viewModel = viewmodel,
-                             navController = navController)
+                        WorkoutListScreen(
+                            viewModel = viewmodel,
+                            navController = navController
+                        )
 
                     }
                 }
@@ -243,10 +239,16 @@ fun App(name: String, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun GreetingPreview() {
-    FitnessTheme(darkTheme = false) {
-        LoginScreen(onLoginClick = {})
-    }
-}
+//@Preview(showBackground = true, showSystemUi = true)
+//@Composable
+//fun GreetingPreview() {
+//    FitnessTheme(darkTheme = false) {
+//        LoginScreenContent(
+//            onSignUpClick = {a,b,c->},
+//            onLoginClick = {a,b->},
+//            paddingValues = PaddingValues(),
+//            onSignUpWithGoogleClick = {},
+//            authState = A
+//        )
+//    }
+//}

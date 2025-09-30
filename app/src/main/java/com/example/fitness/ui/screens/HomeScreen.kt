@@ -2,6 +2,7 @@ package com.example.fitness.ui.screens
 
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +30,9 @@ import androidx.compose.material.icons.filled.ChangeHistory
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Man
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +67,7 @@ import com.example.fitness.model.WorkoutSet
 import com.example.fitness.ui.HomeScreenViewModel
 import com.example.fitness.ui.model.CardData
 import com.example.fitness.ui.theme.ExtraExtraLargeSize
+import com.example.fitness.ui.theme.ExtraLargeSize
 import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.Gray
@@ -97,8 +103,13 @@ fun HomeScreen(
     Log.d("Streak Data", "streak: $streakData ")
 
     val thisWeekWorkoutCount = streakData.value?.takeLast(7)?.sumOf { streak ->
-        if (streak.isActive) streak.count else 0
+        if (streak.isActive) streak.workoutCount else 0
     } ?: 0
+
+    val thisWeekExerciseCount = streakData.value?.takeLast(7)?.sumOf { streak->
+        if (streak.isActive) streak.exerciseCount else 0
+    } ?:0
+
 
 
     val cardData = listOf(
@@ -115,7 +126,7 @@ fun HomeScreen(
             icon = Icons.Default.Man
         ),
         CardData(
-            mainText = "${(thisWeekWorkoutCount / 6.0 * 100).roundToInt()}%",
+            mainText = "${(thisWeekExerciseCount / 20.0 * 100).roundToInt()}%",
             bodyText = "Weekly Goal",
             icon = Icons.Default.ChangeHistory
         )
@@ -158,6 +169,15 @@ fun HomeScreen(
             navController.navigate(route = "workout_list") {
                 launchSingleTop = true
             }
+        },
+        onLogOutClick = {
+            viewModel.signOut()
+            navController.navigate("login") {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+            viewModel.clearData()
+
         }
     )
 }
@@ -173,7 +193,8 @@ fun HomeScreenContent(
     onCardClick: (Int) -> Unit,
     streakData: List<StreakData>,
     totalWorkouts: Int,
-    onViewAllClick : ()->Unit
+    onViewAllClick : ()->Unit,
+    onLogOutClick: ()->Unit
 ) {
 
     Scaffold { paddingValues ->
@@ -199,8 +220,9 @@ fun HomeScreenContent(
                 // Main content of the Home Screen goes here
                 TopBar(
                     userId = user?.userId ?: "",
-                    imageUrl = user?.photoUrl ?: "",
-                    workoutStarted = workoutStarted
+                    imageUrl = user?.photoUrl ?: "https://cdn0.iconfinder.com/data/icons/set-ui-app-android/32/8-512.png",
+                    workoutStarted = workoutStarted,
+                    onLogOutClick = {onLogOutClick()}
                 )
                 Spacer(modifier = Modifier.height(LargePadding))
                 Dashboard(
@@ -485,79 +507,6 @@ fun StreakBar(
         }
     }
 }
-//}
-
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[1]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[2]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[3]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[4]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[5]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[6]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//
-//            )
-//        }
-//    }
-
 
 @Composable
 fun WorkoutsDetail(
@@ -798,7 +747,8 @@ private fun PrevHomeScreen() {
                         )
                     )
                 ),
-            onViewAllClick = {}
+            onViewAllClick = {},
+            onLogOutClick = {}
             )
     }
 }
@@ -910,7 +860,8 @@ fun TopBar(
     modifier: Modifier = Modifier,
     userId: String,
     imageUrl: String,
-    workoutStarted: Boolean
+    workoutStarted: Boolean,
+    onLogOutClick : ()->Unit,
 ) {
     Column {
         Row(
@@ -919,14 +870,17 @@ fun TopBar(
             modifier = Modifier.fillMaxWidth()
         ) {
             // Content of the Top Bar goes here
-            AsyncImage(
-                placeholder = painterResource(R.drawable.ic_launcher_background),
-                model = imageUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .size(ExtraExtraLargeSize)
-            )
+                AsyncImage(
+                    placeholder = rememberVectorPainter(Icons.Default.Person),
+                    model = imageUrl,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .size(ExtraLargeSize)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.05f))
+//                        .padding(SmallPadding)
+//                        .border(1.dp, Color.Gray.copy(alpha = 0.5f), CircleShape)
+                )
 
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -952,6 +906,9 @@ fun TopBar(
                     Icons.AutoMirrored.Filled.ExitToApp,
                     contentDescription = "Logout",
                     modifier = Modifier.padding()
+                        .clickable{
+                            onLogOutClick()
+                        }
                 )
             }
         }

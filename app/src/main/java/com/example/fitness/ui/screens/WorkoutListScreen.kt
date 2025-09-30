@@ -70,7 +70,6 @@ fun WorkoutListScreen(
     val completedWorkouts = allWorkouts.value?.count { it.isCompleted } ?: 0
 
     val totalTimeInSeconds = allWorkouts.value
-        ?.filter { it.isCompleted }
         ?.sumOf { workout ->
             val parts = workout.duration.split(":")
             val minutes = parts.getOrNull(0)?.toIntOrNull() ?: 0
@@ -201,6 +200,7 @@ fun WorkoutListScreenContent(
         ) {
 
             item {
+                Spacer(Modifier.height(MediumPadding))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
