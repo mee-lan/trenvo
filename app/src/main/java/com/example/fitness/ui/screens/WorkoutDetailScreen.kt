@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.NotInterested
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -62,10 +63,13 @@ import androidx.navigation.NavController
 import com.example.fitness.model.Exercise
 import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
-import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.MainViewModel
 import com.example.fitness.ui.data.exercises
+import com.example.fitness.ui.model.AuthState
 import com.example.fitness.ui.model.CardData
+import com.example.fitness.ui.model.ScreenState
 import com.example.fitness.ui.theme.ExtraLargePadding
+import com.example.fitness.ui.theme.ExtraLargeSize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.FitnessThemeColors
 import com.example.fitness.ui.theme.Gray
@@ -77,19 +81,20 @@ import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
 import com.example.fitness.ui.theme.TinySize
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.time.Duration.Companion.seconds
 
 
 @Composable
 fun WorkoutDetailScreen(
-    viewModel: HomeScreenViewModel,
+    viewModel: MainViewModel,
     navController: NavController
 ) {
 
     val workoutState = viewModel.workoutDetail.collectAsState()
+    val screenState by viewModel.screenState.collectAsState()
 
 
     val totalSets = workoutState.value?.exercises?.sumOf { it.noOfSets } ?: 0
@@ -105,6 +110,7 @@ fun WorkoutDetailScreen(
     Log.d("WORKOUT_STATE", "total sets $totalSets completed $completedSets: ")
 
     val coroutineScope = rememberCoroutineScope()
+
 
 
     WorkoutDetailScreenContent(
@@ -136,12 +142,24 @@ fun WorkoutDetailScreen(
         },
         onDeleteWorkout = {
             coroutineScope.launch {
-                viewModel.deleteWorkout(workoutState.value?.id)
+                    viewModel.deleteWorkout(workoutState.value?.id)
+                    navController.popBackStack()
             }
-            navController.popBackStack()
 
         }
     )
+
+    if (screenState is ScreenState.Loading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.4f)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(ExtraLargeSize))
+        }
+    }
+
 
 }
 
@@ -287,7 +305,7 @@ fun WorkoutDetailScreenContent(
 
                     cardData.forEach { card ->
                         Card(
-                            modifier = Modifier.size(height = 150.dp, width = 100.dp)
+                            modifier = Modifier.size(height = 150.dp, width = 90.dp)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,

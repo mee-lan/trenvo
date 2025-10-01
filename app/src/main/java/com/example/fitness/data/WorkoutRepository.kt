@@ -2,6 +2,7 @@ package com.example.fitness.data
 
 import android.util.Log
 import androidx.room.Delete
+import com.example.fitness.data.entity.CustomExerciseEntity
 import com.example.fitness.data.entity.ExerciseEntity
 import com.example.fitness.data.entity.WorkoutEntity
 import com.example.fitness.data.entity.WorkoutSetEntity
@@ -12,6 +13,7 @@ import com.example.fitness.ui.model.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.toObjects
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -50,11 +52,10 @@ class WorkoutRepository @Inject constructor(
         .distinctUntilChanged()
 
 
-
     suspend fun addWorkoutRemote(workout: Workout?) {
         val userId = auth.currentUser?.uid
 
-        if (userId != null && workout!=null) {
+        if (userId != null && workout != null) {
 
             try {
                 db.collection("users").document(userId)
@@ -90,29 +91,29 @@ class WorkoutRepository @Inject constructor(
         }
     }
 
-    suspend fun addWorkoutsFromRemoteToLocal(){
+    suspend fun addWorkoutsFromRemoteToLocal() {
 
         val userId = currentUserId.first() ?: return
 
-            val remoteWorkouts = getWorkoutsRemote()
+        val remoteWorkouts = getWorkoutsRemote()
 
-            Log.d("SYNC", "REMOTE: $remoteWorkouts: ")
+        Log.d("SYNC", "REMOTE: $remoteWorkouts: ")
 
-            remoteWorkouts.forEach { workout ->
-                val existingWorkout =
-                    roomdb.workoutDao().getWorkoutById(workoutId = workout.id, userId = userId)
-                if (existingWorkout == null) {
-                    addWorkoutLocal(workout = workout, userId = userId)
-                    Log.d("SYNC", "Synced workout from remote to local: $workout ")
-                } else {
-                    Log.d("SYNC", "Workout already exists locally, skipping: $workout ")
-                }
+        remoteWorkouts.forEach { workout ->
+            val existingWorkout =
+                roomdb.workoutDao().getWorkoutById(workoutId = workout.id, userId = userId)
+            if (existingWorkout == null) {
+                addWorkoutLocal(workout = workout, userId = userId)
+                Log.d("SYNC", "Synced workout from remote to local: $workout ")
+            } else {
+                Log.d("SYNC", "Workout already exists locally, skipping: $workout ")
             }
+        }
 
     }
 
 
-    suspend fun addWorkoutLocal(workout: Workout,userId:String):Long {
+    suspend fun addWorkoutLocal(workout: Workout, userId: String): Long {
         val workoutEntity = WorkoutEntity(
             workoutId = workout.id,
             name = workout.name,
@@ -129,6 +130,7 @@ class WorkoutRepository @Inject constructor(
                     exerciseIndex = exercise.index,
                     type = exercise.type,
                     noOfSets = exercise.noOfSets,
+                    note = exercise.note
                 ), second = exercise.sets.map { set ->
                     WorkoutSetEntity(
                         setNumber = set.setNumber,
@@ -136,7 +138,7 @@ class WorkoutRepository @Inject constructor(
                         weight = set.weight,
                         isCompleted = set.isCompleted,
 
-                    )
+                        )
                 }
             )
         }
@@ -148,7 +150,7 @@ class WorkoutRepository @Inject constructor(
         return workoutId
     }
 
-    suspend fun deleteWorkoutRemote(workoutId:Long){
+    suspend fun deleteWorkoutRemote(workoutId: Long) {
         val uid = currentUserId.first()  // suspend until currentUserId emits
         if (uid.isNullOrEmpty()) return
         try {
@@ -179,29 +181,74 @@ class WorkoutRepository @Inject constructor(
 
     }
 
-    fun getRecentWorkouts(): Flow<List<Workout>> = flow {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getRecentWorkouts(): Flow<List<Workout>> =
+        currentUserId.flatMapLatest { uid ->
+            if (uid.isNullOrEmpty()) {
+                flowOf(emptyList())
+            } else {
+                roomdb.workoutDao()
+                    .getRecentWorkouts(uid) // returns Flow<List<WorkoutEntity>>
+                    .map { entities -> convertWorkoutEntityToWorkoutModel(entities) }
+                    .distinctUntilChanged()
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getCustomWorkouts(): Flow<List<Exercise>> = flow{
         val uid = currentUserId.first()  // suspend until currentUserId emits
         if (uid.isNullOrEmpty()) emit(emptyList())
-        else emitAll(
-            roomdb.workoutDao()
-                .getRecentWorkouts(uid)
-                .map { convertWorkoutEntityToWorkoutModel(it) }
+        else {
+            val res = roomdb.customExerciseDao()
+                .getAllCustomExercises(uid)
+                .map { convertCustomExerciseEntityToExerciseModel(it) }
                 .distinctUntilChanged()
+            emitAll(
+                res
+            )
+            Log.d("CUSTOM_WORKOUTS", "emitted $res" )
+        }
+    }
+
+
+    suspend fun createCustomExercise(
+        exercise: Exercise
+    ) {
+        val uid = currentUserId.first() ?: return
+
+        val id = roomdb.customExerciseDao().insertCustomExercise(
+            CustomExerciseEntity(
+                name = exercise.name,
+                type = exercise.type,
+                ownerId = uid
+            )
         )
+        Log.d("CUSTOM_EXERCISE", "customExerciseid:$id ")
+    }
+
+    suspend fun deleteCustomExerciseWithId(
+        exerciseId: Int
+    ) {
+        val uid = currentUserId.first() ?: return
+
+        roomdb.customExerciseDao().deleteCustomExerciseWithId(exerciseId=exerciseId, ownerId=uid)
+        Log.d("CUSTOM_EXERCISE", "Deleted custom exercise: with id $exerciseId ")
     }
 
 
 
-    fun getAllWorkouts(): Flow<List<Workout>> = flow {
-        val uid = currentUserId.first()  // suspend until userId is available
-        if (uid.isNullOrEmpty()) emit(emptyList())
-        else emitAll(
-            roomdb.workoutDao()
-                .getAllWorkouts(uid)
-                .map { convertWorkoutEntityToWorkoutModel(it) }
-                .distinctUntilChanged()
-        )
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getAllWorkouts(): Flow<List<Workout>> =
+
+        currentUserId.flatMapLatest { uid ->
+            if (uid.isNullOrEmpty()) flowOf(emptyList())
+            else
+                roomdb.workoutDao()
+                    .getAllWorkouts(uid)
+                    .map { convertWorkoutEntityToWorkoutModel(it) }
+                    .distinctUntilChanged()
+
+        }
 
 
 
@@ -268,6 +315,7 @@ class WorkoutRepository @Inject constructor(
 
             val workoutCount = workoutsOnDay.size
             val exerciseCount = workoutsOnDay.sumOf { it.exercises.size }
+            val setsCount = workoutsOnDay.sumOf { workout -> workout.exercises.sumOf { workout-> workout.sets.sumOf { if (it.isCompleted) 1 else 0 }} }
 
             Log.d("STREAK_DATA", "$workoutCount $exerciseCount: ")
 
@@ -288,7 +336,8 @@ class WorkoutRepository @Inject constructor(
                     day = dayOfWeek,
                     isActive = isActive,
                     workoutCount = workoutCount,
-                    exerciseCount = exerciseCount
+                    exerciseCount = exerciseCount,
+                    setsCount = setsCount
                 )
             )
 
