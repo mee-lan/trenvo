@@ -131,7 +131,7 @@ app/src/main/java/com/example/fitness/
 
 ## 📋 Prerequisites
 
-- Android Studio Ladybug | 2024.2.1 or later
+- Android Studio (Latest stable version recommended)
 - JDK 11 or higher
 - Android SDK with API 31+ (Android 12+)
 - Firebase project setup (for authentication and Firestore)
