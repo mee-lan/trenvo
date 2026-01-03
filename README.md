@@ -2,9 +2,9 @@
  A Modern, minimal workout tracking application.
 
 
-<p align="center">
-  <img src="c1.png" width="400" alt="App Screenshot 1"/>
-  <img src="c2.png" width="400" alt="App Screenshot 2"/>
+<p align="left">
+  <img src="c1.png" height="300" alt="App Screenshot 1"/>
+  <img src="c2.png" height="300" alt="App Screenshot 2"/>
 </p>
 
 ## 🚀 Features
