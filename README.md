@@ -1,8 +1,6 @@
-# Fitness Tracker - Android Application
+# TRENVO - Train & Evolve
+ A Modern, minimal workout tracking application.
 
-A modern Android fitness tracking application built with Jetpack Compose and following clean architecture principles. This portfolio project demonstrates professional Android development practices and modern tech stack implementation.
-
-## 📱 Screenshots
 
 <p align="center">
   <img src="c1.png" width="400" alt="App Screenshot 1"/>
