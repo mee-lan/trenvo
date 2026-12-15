@@ -14,8 +14,8 @@
 - **Progress History**: View workout history and track fitness progress over time
 - **Streak Tracking**: Monitor workout consistency with streak data
 - **Google Sign-In**: Secure authentication using Google OAuth
-- **Cloud Sync**: Seamless data synchronization across devices using Firebase
-- **Offline Support**: Local database caching with Room for offline access
+- **Firebase Integration**: Firestore-backed user and workout data
+- **Local Persistence**: Room database for on-device workout data
 - **Modern UI**: Beautiful, responsive interface built with Material Design 3
 
 ## 🛠️ Technologies & Tools
@@ -60,7 +60,8 @@ app/src/main/java/com/example/fitness/
 │   │   ├── Color.kt
 │   │   ├── Theme.kt
 │   │   └── Type.kt
-│   └── HomeScreenViewModel.kt # Main ViewModel
+│   ├── MainViewModel.kt      # Main ViewModel
+│   └── Navigation.kt         # Compose navigation
 ├── MainActivity.kt          # Main activity with navigation
 └── MyApp.kt                # Application class with Hilt
 ```
@@ -76,13 +77,16 @@ app/src/main/java/com/example/fitness/
    - Open Android Studio
    - Select "Open an existing project"
    - Navigate to the cloned directory
+   - Use JDK 17 or 21 for Gradle and install Android SDK Platform 36
 
 3. **Configure Firebase**
    - Create a Firebase project at [Firebase Console](https://console.firebase.google.com/)
    - Add an Android app to your Firebase project
+   - Use package name `com.example.fitness`
    - Download `google-services.json`
    - Place it in the `app/` directory
    - Enable Firebase Authentication (Google Sign-In)
+   - Register your signing certificate's SHA-1 and download the updated configuration
    - Enable Cloud Firestore
 
 4. **Build and Run**
@@ -99,28 +103,31 @@ app/src/main/java/com/example/fitness/
 
 ## 🧪 Testing
 
-The project includes:
-- Unit tests with JUnit
-- Instrumented tests with Espresso
-- Compose UI tests
+The repository currently contains the generated example unit and instrumented tests.
+They do not cover the workout or authentication flows. Check these manually on a
+device or emulator before distributing an APK.
 
 Run tests:
 ```bash
 ./gradlew test              # Unit tests
 ./gradlew connectedAndroidTest  # Instrumented tests
+./gradlew :app:lintRelease     # Release static analysis
 ```
 
 ## 📦 Build Variants
 
 - **Debug**: Development build with debugging enabled
-- **Release**: Optimized production build with ProGuard
+- **Release**: Release build with minification disabled. APK signing is performed locally through Android Studio.
+
+See [Signed APK preparation](docs/release.md) for signing, Firebase setup, and the manual verification checklist.
 
 ## 🔐 Security Features
 
 - Secure authentication with Firebase
-- Encrypted data storage with Room
-- ProGuard/R8 code obfuscation for release builds
-- No hardcoded credentials (uses google-services.json)
+- Room stores data in the app's private storage; database encryption is not configured
+- Release code obfuscation is not enabled
+- Firebase configuration and release signing files are excluded from Git
+- Room currently uses destructive migration fallback; a schema upgrade may reset local data
 
 ## 📄 License
 
