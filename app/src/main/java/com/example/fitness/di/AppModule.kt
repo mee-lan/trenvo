@@ -38,4 +38,10 @@
                 "fitness_db"
             ).fallbackToDestructiveMigration().build()
         }
+
+        @Provides
+        @Singleton
+        fun providesAuth(@ApplicationContext context: Context): com.example.fitness.data.Auth {
+            return com.example.fitness.data.Auth(context)
+        }
     }

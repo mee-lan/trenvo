@@ -1,8 +1,12 @@
 package com.example.fitness.ui.screens
 
+import android.R.attr.onClick
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,23 +19,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.BottomSheetScaffoldState
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,20 +57,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.fitness.model.Exercise
-import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.MainViewModel
 import com.example.fitness.ui.data.exercises
+import com.example.fitness.ui.theme.ExtraExtraLargeSize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.Gray
 import com.example.fitness.ui.theme.LargePadding
 import com.example.fitness.ui.theme.LargeSize
 import com.example.fitness.ui.theme.MediumPadding
+import com.example.fitness.ui.theme.MediumSize
 import com.example.fitness.ui.theme.SmallPadding
 import com.example.fitness.ui.theme.SmallSize
 import com.example.fitness.ui.theme.TinyPadding
@@ -65,12 +83,12 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun WorkoutSelectScreen(
-    viewModel: HomeScreenViewModel,
+    viewModel: MainViewModel,
     navController: NavController
 ) {
     val userState = viewModel.user.collectAsState()
     val workoutState = viewModel.currentWorkout.collectAsState()
-    val filteredExercises = viewModel.filteredExercise.collectAsState()
+    val filteredExercises = viewModel.filteredExercises.collectAsState()
     val isNameEmpty = workoutState.value?.name?.isEmpty() == true
     val isSelectedExercisesEmpty = workoutState.value?.exercises?.isEmpty() == true
     val coroutineScope= rememberCoroutineScope()
@@ -110,7 +128,13 @@ fun WorkoutSelectScreen(
         },
         filteredExercises = filteredExercises.value,
         isNameEmpty = isNameEmpty,
-        isSelectedExerciseEmpty = isSelectedExercisesEmpty
+        isSelectedExerciseEmpty = isSelectedExercisesEmpty,
+        onCreateCustomWorkoutClick = { exerciseName, exerciseType ->
+            viewModel.createCustomExercise(exerciseName, exerciseType)
+        },
+        onDeleteExercise ={ exerciseIndex->
+            viewModel.deleteCustomExercise(exerciseIndex)
+        }
     )
 }
 
@@ -128,10 +152,39 @@ fun WorkoutSelectScreenContent(
     activeExercises: List<Exercise>,
     filteredExercises: List<Exercise>,
     isNameEmpty: Boolean,
-    isSelectedExerciseEmpty: Boolean
+    isSelectedExerciseEmpty: Boolean,
+    onDeleteExercise: (Int)->Unit,
+    onCreateCustomWorkoutClick: (exerciseName: String, exerciseType: String)-> Unit,
 
 ) {
+    var showBottomSheet by remember { mutableStateOf(false) }
+    val bottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+
     Scaffold(
+        floatingActionButton
+        = {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(ExtraExtraLargeSize)
+                    .clip(RoundedCornerShape(SmallSize))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
+                    .clickable {
+                        showBottomSheet = true
+                    }
+                    ) {
+                Icon(
+                    Icons.Filled.Create,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .size(SmallSize)
+//                    shape=MaterialTheme.shapes.extraLarge
+                )
+            }
+
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -164,6 +217,7 @@ fun WorkoutSelectScreenContent(
     ) { paddingValues ->
 
         val exercises = exercises
+
 
         LazyColumn(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -244,12 +298,30 @@ fun WorkoutSelectScreenContent(
                     onAddExercise = {
                         onAddExercise(item.index)
                     },
-//                    exerciseIndex = index,
+                    onDeleteExercise = {
+                        if (item.isCustom) {
+                            onDeleteExercise(item.index)
+                            Toast.makeText(context, "Successfully Deleted!", Toast.LENGTH_SHORT)
+                                .show()
+                        }
+
+                        else {
+                            Toast.makeText(context, "Only User Created Exercises Could Be Deleted!", Toast.LENGTH_SHORT).show()
+                        }
+
+                    }
                 )
+
                 Spacer(modifier = Modifier.height(SmallPadding))
             }
 
             item {
+
+//                    CreateCustomWorkoutButton(
+//                        onCreateCustomWorkoutClick = {
+//                            Log.d("CLICK", "CreateCustomWorkoutButton: clicked")
+//                        }
+//                    )
 
                     Spacer(Modifier.height(MediumPadding))
                     StartWorkoutButton(
@@ -262,6 +334,159 @@ fun WorkoutSelectScreenContent(
 
 
         }
+    }
+
+    if (showBottomSheet) {
+        BottomSheetContent(
+            sheetState = bottomSheetState,
+            onDismissBottomSheet = {
+                showBottomSheet = false
+            },
+            onCreateCustomWorkoutClick = {exerciseName, exerciseType ->
+                showBottomSheet = false
+                onCreateCustomWorkoutClick(exerciseName,exerciseType)
+            }
+        )
+    }
+}
+
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BottomSheetContent(
+    sheetState : SheetState,
+    onDismissBottomSheet: ()->Unit,
+    onCreateCustomWorkoutClick : (exerciseName: String, exerciseType: String)-> Unit,
+
+    ) {
+    var exerciseName by remember { mutableStateOf("") }
+    var exerciseType by remember { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = {
+            onDismissBottomSheet()
+        },
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(MediumPadding),
+        ) {
+            Text(
+                text = "Create Custom Exercise",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Spacer(Modifier.height(MediumPadding))
+
+            Text(
+                text = "Exercise Name",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(SmallPadding))
+
+            TextField(
+                modifier = Modifier.fillMaxWidth(),
+                value =exerciseName,
+                onValueChange = {
+                    exerciseName = it
+                },
+                shape = MaterialTheme.shapes.medium,
+                singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                placeholder = {
+                    Text(
+                        "e.g. Incline Push Ups, Barbell Rows",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+            )
+
+            Spacer(Modifier.height(SmallPadding))
+
+            Text(
+                text = "Target Muscle Group",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(SmallPadding))
+
+            TextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = exerciseType,
+                onValueChange = {
+                    exerciseType=it
+                },
+                shape = MaterialTheme.shapes.medium,
+                singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                placeholder = {
+                    Text(
+                        "e.g. Chest, Shoulders",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+            )
+            Spacer(Modifier.height(MediumPadding))
+
+            SubmitNewWorkout(
+                onCreateCustomWorkoutClick = {
+                    onCreateCustomWorkoutClick(exerciseName,exerciseType)
+                }
+            )
+        }
+
+    }
+}
+
+@Composable
+fun SubmitNewWorkout(onCreateCustomWorkoutClick: ()-> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(LargeSize)
+//                .size(height = 12.dp, width = 20.dp)
+
+            .clip(RoundedCornerShape(TinySize))
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable {
+                onCreateCustomWorkoutClick()
+                Log.d("CLICK", "Sign Up clicked")
+
+            }
+
+    ) {
+
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(0.5f)
+        ) {
+            Icon(
+                Icons.Filled.Create,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .size(SmallSize)
+//                    shape=MaterialTheme.shapes.extraLarge
+            )
+            Spacer(Modifier.width(SmallPadding))
+            Text(
+                "Create Custom Exercise",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+
+
     }
 }
 
@@ -353,16 +578,25 @@ fun SelectedExerciseCard(
 fun WorkoutSelectCard(
         exerciseName : String,
         exerciseType: String,
-        onAddExercise:()->Unit
+        onAddExercise:()->Unit,
+        onDeleteExercise:()->Unit
+
 
 ) {
+    var longPressActive by remember { mutableStateOf(false) }
+
 
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth(1f)
-            .clickable {
-                onAddExercise()
-            },
+            .combinedClickable(
+                onClick = {
+                    longPressActive=false
+                  },
+                onLongClick = {
+                    longPressActive=true
+                }
+            )
 
     ) {
         Column(
@@ -415,10 +649,20 @@ fun WorkoutSelectCard(
                 }
 
                 Icon(
-                    Icons.Default.Add,
+                    if (longPressActive) Icons.Default.Delete else Icons.Default.Add,
                     contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(SmallSize)
+                    tint = if (longPressActive) Color.Red else Color.Gray,
+                    modifier = Modifier
+                        .size(MediumSize)
+                        .combinedClickable(
+                            onClick = {
+                                if (!longPressActive) onAddExercise() else onDeleteExercise()
+                                longPressActive=false
+                            },
+                            onLongClick = {
+                                longPressActive=true
+                            }
+                        )
                 )
 
 
@@ -617,7 +861,9 @@ private fun PrevWorkoutSelect() {
             onSearchValueChange = {},
             filteredExercises = listOf(Exercise(name = "Push Ups", type = "Strength")),
             isNameEmpty = true,
-            isSelectedExerciseEmpty = true
+            isSelectedExerciseEmpty = true,
+            onCreateCustomWorkoutClick = {a,b->},
+            onDeleteExercise = {}
         )
     }
 

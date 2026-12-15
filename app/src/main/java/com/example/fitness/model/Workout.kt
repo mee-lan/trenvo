@@ -18,6 +18,7 @@ data class Exercise(
     val note: String = "",
     val type: String = "",
     val noOfSets: Int = 3,
+    val isCustom: Boolean = false,
     val sets: List<WorkoutSet> = emptyList(),
 
 )

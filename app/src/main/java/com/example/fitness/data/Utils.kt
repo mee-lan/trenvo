@@ -1,8 +1,12 @@
 package com.example.fitness.data
 
+import com.example.fitness.data.entity.CustomExerciseEntity
 import com.example.fitness.data.relations.WorkoutWithExercises
 import com.example.fitness.model.Exercise
+import com.example.fitness.model.User
 import com.example.fitness.model.Workout
+import com.example.fitness.model.WorkoutSet
+import com.google.firebase.auth.FirebaseUser
 
 fun convertWorkoutEntityToWorkoutModel(workoutWithExercisesList: List<WorkoutWithExercises>):List<Workout>{
 
@@ -22,6 +26,7 @@ fun convertWorkoutEntityToWorkoutModel(workoutWithExercisesList: List<WorkoutWit
                     name = exerciseWithSets.exercise.name,
                     type = exerciseWithSets.exercise.type,
                     noOfSets = exerciseWithSets.exercise.noOfSets,
+                    note = exerciseWithSets.exercise.note,
                     sets = exerciseWithSets.sets.map { set ->
                         com.example.fitness.model.WorkoutSet(
                             setNumber = set.setNumber,
@@ -54,6 +59,7 @@ fun convertSingleWorkoutEntityToWorkoutModel(workoutWithExercises: WorkoutWithEx
                     name = exerciseWithSets.exercise.name,
                     type = exerciseWithSets.exercise.type,
                     noOfSets = exerciseWithSets.exercise.noOfSets,
+                    note = exerciseWithSets.exercise.note,
                     sets = exerciseWithSets.sets.map { set ->
                         com.example.fitness.model.WorkoutSet(
                             setNumber = set.setNumber,
@@ -67,6 +73,37 @@ fun convertSingleWorkoutEntityToWorkoutModel(workoutWithExercises: WorkoutWithEx
             }
         )
 
+}
+
+fun convertFirebaseUserToUserModel(firebaseUser: FirebaseUser?): User {
+    val user = firebaseUser.let {
+        var photoUrl = it?.photoUrl.toString()
+        if (photoUrl.isBlank()) photoUrl =
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQBhpBll5MktNJAXwHAzaRPsJGl-xG6WnGRyoJI3pb0PiwHAMtx5FomHKdCGsEGwO7n1qs&usqp=CAU"
+        User(
+            userId = it?.uid.toString(),
+            email = it?.email.toString(),
+            photoUrl = photoUrl
+        )
+    }
+    return user
+}
+
+fun convertCustomExerciseEntityToExerciseModel(customExerciseEntityList: List<CustomExerciseEntity>): List<Exercise> {
+    return customExerciseEntityList.map { exerciseEntity ->
+        Exercise(
+            index = exerciseEntity.id,
+            name = exerciseEntity.name,
+            type = exerciseEntity.type,
+            noOfSets = 3,
+            isCustom = true,
+            sets = listOf(
+                WorkoutSet(setNumber = 1, reps = 0, weight = 0.0f),
+                WorkoutSet(setNumber = 2, reps = 0, weight = 0.0f),
+                WorkoutSet(setNumber = 3, reps = 0, weight = 0.0f)
+            ),
+        )
+    }
 }
 
 

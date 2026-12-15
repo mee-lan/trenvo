@@ -29,8 +29,10 @@ import androidx.compose.material.icons.filled.ChangeHistory
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Man
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,7 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,15 +55,15 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavOptions
 import coil.compose.AsyncImage
-import com.example.fitness.R
 import com.example.fitness.model.Exercise
 import com.example.fitness.model.StreakData
 import com.example.fitness.model.User
 import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
-import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.MainViewModel
 import com.example.fitness.ui.model.CardData
-import com.example.fitness.ui.theme.ExtraExtraLargeSize
+import com.example.fitness.ui.model.ScreenState
+import com.example.fitness.ui.theme.ExtraLargeSize
 import com.example.fitness.ui.theme.ExtraTinySize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.Gray
@@ -82,7 +84,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
-    viewModel: HomeScreenViewModel,
+    viewModel: MainViewModel,
     navController: NavController
 ) {
     val userState = viewModel.user.collectAsState()
@@ -93,30 +95,39 @@ fun HomeScreen(
     val currentWorkout = viewModel.currentWorkout.collectAsState()
     val workoutStarted = currentWorkout.value?.hasStarted ?: false
 
+    val screenState = viewModel.screenState.collectAsState()
+
 
     Log.d("Streak Data", "streak: $streakData ")
 
     val thisWeekWorkoutCount = streakData.value?.takeLast(7)?.sumOf { streak ->
-        if (streak.isActive) streak.count else 0
+        if (streak.isActive) streak.workoutCount else 0
     } ?: 0
+
+    val thisWeekExerciseCount = streakData.value?.takeLast(7)?.sumOf { streak->
+        if (streak.isActive) streak.exerciseCount else 0
+    } ?:0
+
+    val thisWeekSetsCount = streakData.value?.takeLast(7)?.sumOf { streak->
+        if (streak.isActive) streak.setsCount else 0
+    } ?:0
+
 
 
     val cardData = listOf(
         CardData(
-            mainText = "${allWorkouts.value?.size ?: 0}",
-            bodyText = if ((allWorkouts.value?.size
-                    ?: 0) > 1
-            ) "Total Workout" else "Total Workouts",
+            mainText = "${thisWeekWorkoutCount}",
+            bodyText = if (thisWeekWorkoutCount >1) "Workout Sessions" else "Workout Session",
             icon = Icons.Default.Done
         ),
         CardData(
-            mainText = "$thisWeekWorkoutCount",
-            bodyText = "This Week",
+            mainText = "$thisWeekExerciseCount",
+            bodyText = if (thisWeekExerciseCount >1) "Exercises" else "Exercise",
             icon = Icons.Default.Man
         ),
         CardData(
-            mainText = "${(thisWeekWorkoutCount / 6.0 * 100).roundToInt()}%",
-            bodyText = "Weekly Goal",
+            mainText = "${(thisWeekSetsCount)}",
+            bodyText = "Total Sets",
             icon = Icons.Default.ChangeHistory
         )
 
@@ -155,11 +166,33 @@ fun HomeScreen(
         cardData = cardData,
         workoutStarted = workoutStarted,
         onViewAllClick = {
+
             navController.navigate(route = "workout_list") {
                 launchSingleTop = true
             }
+        },
+        onLogOutClick = {
+            coroutineScope.launch {
+                viewModel.signOut()
+                navController.navigate("login") {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                    launchSingleTop = true
+                }
+                viewModel.clearData()
+            }
+
         }
     )
+    if (screenState.value is ScreenState.Loading){
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.4f)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(ExtraLargeSize))
+        }
+    }
 }
 
 @Composable
@@ -173,7 +206,8 @@ fun HomeScreenContent(
     onCardClick: (Int) -> Unit,
     streakData: List<StreakData>,
     totalWorkouts: Int,
-    onViewAllClick : ()->Unit
+    onViewAllClick : ()->Unit,
+    onLogOutClick: ()->Unit
 ) {
 
     Scaffold { paddingValues ->
@@ -199,10 +233,11 @@ fun HomeScreenContent(
                 // Main content of the Home Screen goes here
                 TopBar(
                     userId = user?.userId ?: "",
-                    imageUrl = user?.photoUrl ?: "",
-                    workoutStarted = workoutStarted
+                    imageUrl = user?.photoUrl ?: "https://cdn0.iconfinder.com/data/icons/set-ui-app-android/32/8-512.png",
+                    workoutStarted = workoutStarted,
+                    onLogOutClick = {onLogOutClick()}
                 )
-                Spacer(modifier = Modifier.height(LargePadding))
+                Spacer(modifier = Modifier.height(MediumPadding))
                 Dashboard(
                     onStartNewWorkoutClick = onStartNewWorkoutClick,
                     totalWorkouts = totalWorkouts,
@@ -269,13 +304,6 @@ fun HomeScreenContent(
                     )
                 }
             }
-//            itemsIndexed(recentWorkouts){item->
-//
-//            }
-
-//            itemsIndexed(recentWorkouts) {index,workout->
-
-//            }
 
         }
     }
@@ -335,7 +363,7 @@ fun WorkoutActivity(
             textAlign = TextAlign.Start
         )
     }
-    Spacer(Modifier.height(SmallPadding))
+    Spacer(Modifier.height(MediumPadding))
 
 
     OutlinedCard(
@@ -485,79 +513,6 @@ fun StreakBar(
         }
     }
 }
-//}
-
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[1]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[2]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[3]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[4]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[5]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//
-//            )
-//        }
-//        Column(
-//            modifier = Modifier.weight(0.1428f),
-//            horizontalAlignment = Alignment.CenterHorizontally
-//        ) {
-//            Box(
-//                modifier = Modifier
-//                    .size(Tiny_SmallSize)
-//                    .clip(RoundedCornerShape(ExtraTinySize))
-//                    .background(if (isActive[6]) Color.Green.copy(alpha = 0.8f) else Color.Gray)
-//
-//            )
-//        }
-//    }
-
 
 @Composable
 fun WorkoutsDetail(
@@ -798,7 +753,8 @@ private fun PrevHomeScreen() {
                         )
                     )
                 ),
-            onViewAllClick = {}
+            onViewAllClick = {},
+            onLogOutClick = {}
             )
     }
 }
@@ -817,13 +773,23 @@ fun Dashboard(
         modifier = Modifier.fillMaxWidth()
     ) {
 
+        Text(
+            text ="Weekly Summary",
+            textAlign = TextAlign.Start,
+//            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth(1f)
+        )
+
+        Spacer(modifier = Modifier.height(MediumPadding))
+
         Row(
+            horizontalArrangement = Arrangement.Start,
             modifier = Modifier
                 .fillMaxWidth()
         ) {
             cardData.forEach { card ->
                 Card(
-                    modifier = Modifier.size(height = 150.dp, width = 100.dp)
+                    modifier = Modifier.size(height = 150.dp, width = 90.dp)
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -850,7 +816,7 @@ fun Dashboard(
                          Text(
                             text = card.bodyText,
                             textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -858,6 +824,11 @@ fun Dashboard(
 
             }
         }
+
+        Spacer(Modifier.height(MediumPadding))
+
+        HorizontalDivider(Modifier, DividerDefaults.Thickness, DividerDefaults.color)
+
         Spacer(modifier = Modifier.height(LargePadding))
 
         Box(
@@ -910,7 +881,8 @@ fun TopBar(
     modifier: Modifier = Modifier,
     userId: String,
     imageUrl: String,
-    workoutStarted: Boolean
+    workoutStarted: Boolean,
+    onLogOutClick : ()->Unit,
 ) {
     Column {
         Row(
@@ -919,14 +891,17 @@ fun TopBar(
             modifier = Modifier.fillMaxWidth()
         ) {
             // Content of the Top Bar goes here
-            AsyncImage(
-                placeholder = painterResource(R.drawable.ic_launcher_background),
-                model = imageUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .size(ExtraExtraLargeSize)
-            )
+                AsyncImage(
+                    placeholder = rememberVectorPainter(Icons.Default.Person),
+                    model = imageUrl,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .size(ExtraLargeSize)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.05f))
+//                        .padding(SmallPadding)
+//                        .border(1.dp, Color.Gray.copy(alpha = 0.5f), CircleShape)
+                )
 
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -952,6 +927,9 @@ fun TopBar(
                     Icons.AutoMirrored.Filled.ExitToApp,
                     contentDescription = "Logout",
                     modifier = Modifier.padding()
+                        .clickable{
+                            onLogOutClick()
+                        }
                 )
             }
         }

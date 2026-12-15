@@ -4,5 +4,7 @@ data class StreakData(
     val isActive: Boolean=false,
     val dateInMilis: Long=0L,
     val day : Int,
-    val count:Int
+    val workoutCount:Int,
+    val exerciseCount:Int,
+    val setsCount:Int
 )
