@@ -41,7 +41,10 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +93,7 @@ fun HomeScreen(
     val userState = viewModel.user.collectAsState()
     val recentWorkoutsState = viewModel.recentWorkouts.collectAsState()
     val coroutineScope = rememberCoroutineScope()
-    val streakData = viewModel.streakData.collectAsState()
+    val streakData by viewModel.streakData.collectAsState()
     val allWorkouts = viewModel.allWorkouts.collectAsState()
     val currentWorkout = viewModel.currentWorkout.collectAsState()
     val workoutStarted = currentWorkout.value?.hasStarted ?: false
@@ -100,17 +103,16 @@ fun HomeScreen(
 
     Log.d("Streak Data", "streak: $streakData ")
 
-    val thisWeekWorkoutCount = streakData.value?.takeLast(7)?.sumOf { streak ->
-        if (streak.isActive) streak.workoutCount else 0
-    } ?: 0
+    val (thisWeekWorkoutCount, thisWeekExerciseCount, thisWeekSetsCount) = remember(streakData) {
 
-    val thisWeekExerciseCount = streakData.value?.takeLast(7)?.sumOf { streak->
-        if (streak.isActive) streak.exerciseCount else 0
-    } ?:0
+            val lastWeek = streakData?.takeLast(7) ?: emptyList() // handle null
+            val workouts = lastWeek.sumOf { if (it.isActive) it.workoutCount else 0 }
+            val exercises = lastWeek.sumOf { if (it.isActive) it.exerciseCount else 0 }
+            val sets = lastWeek.sumOf { if (it.isActive) it.setsCount else 0 }
 
-    val thisWeekSetsCount = streakData.value?.takeLast(7)?.sumOf { streak->
-        if (streak.isActive) streak.setsCount else 0
-    } ?:0
+
+        Triple(workouts, exercises, sets)
+    }
 
 
 
@@ -153,7 +155,7 @@ fun HomeScreen(
             )
         },
         recentWorkouts = recentWorkoutsState.value ?: emptyList(),
-        streakData = streakData.value ?: emptyList(),
+        streakData = streakData ?: emptyList(),
         onCardClick = { index ->
 
             viewModel.populateWorkoutDetailWithIndex(index)
@@ -825,9 +827,6 @@ fun Dashboard(
             }
         }
 
-        Spacer(Modifier.height(MediumPadding))
-
-        HorizontalDivider(Modifier, DividerDefaults.Thickness, DividerDefaults.color)
 
         Spacer(modifier = Modifier.height(LargePadding))
 

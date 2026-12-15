@@ -116,7 +116,9 @@ fun WorkoutListScreen(
     )
 
     WorkoutListScreenContent(
-        onBackButtonClick = {},
+        onBackButtonClick = {
+            navController.popBackStack()
+        },
         workouts = allWorkouts.value ?: emptyList(),
         onCardClick = { index ->
 

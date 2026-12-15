@@ -1,6 +1,7 @@
 package com.example.fitness.ui
 
 import android.util.Log
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -22,6 +23,8 @@ import com.example.fitness.ui.screens.LoginScreen
 import com.example.fitness.ui.screens.WorkoutDetailScreen
 import com.example.fitness.ui.screens.WorkoutListScreen
 import com.example.fitness.ui.screens.WorkoutSelectScreen
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -37,6 +40,8 @@ fun NavGraph(
     val user by viewmodel.user.collectAsState()
 
     val workout = viewmodel.currentWorkout.collectAsState()
+
+    val mycoroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Log.d("USER_FRONTEND", "user ${user} workout: ${workout.value}: ")
 
@@ -54,20 +59,37 @@ fun NavGraph(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         enterTransition = {
-            slideInHorizontally(initialOffsetX = { 1000 }) + fadeIn()
+            slideInHorizontally(
+                initialOffsetX = { 1000 },
+                animationSpec = tween(durationMillis = 600) // <-- slower
+            ) + fadeIn(animationSpec = tween(600))
         },
         exitTransition = {
-            slideOutHorizontally(targetOffsetX = { -1000 }) + fadeOut()
+            slideOutHorizontally(
+                targetOffsetX = { -1000 },
+                animationSpec = tween(durationMillis = 600)
+            ) + fadeOut(animationSpec = tween(600))
         },
         popEnterTransition = {
-            slideInHorizontally(initialOffsetX = { -1000 }) + fadeIn()
+            slideInHorizontally(
+                initialOffsetX = { -1000 },
+                animationSpec = tween(durationMillis = 600)
+            ) + fadeIn(animationSpec = tween(600))
         },
         popExitTransition = {
-            slideOutHorizontally(targetOffsetX = { 1000 }) + fadeOut()
+            slideOutHorizontally(
+                targetOffsetX = { 1000 },
+                animationSpec = tween(durationMillis = 600)
+            ) + fadeOut(animationSpec = tween(600))
         }
-    ) {
+    )
+ {
 
         composable("login") {
+
+            LaunchedEffect(Unit) {
+                viewmodel.fetchStreakData()
+            }
 
             LoginScreen(
                 viewModel = viewmodel,

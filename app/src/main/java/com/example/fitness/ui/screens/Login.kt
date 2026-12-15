@@ -175,7 +175,7 @@ fun LoginScreenContent(
 
 
         Text(
-            text = "Fitness",
+            text = "Trenvo",
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.primary
         )
@@ -184,7 +184,7 @@ fun LoginScreenContent(
 
         // Subtitle
         Text(
-            text = "Track your Workouts and reach your fitness goals",
+            text = "Train and Evolve Yourself",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
