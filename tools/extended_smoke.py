@@ -45,14 +45,14 @@ def sign_out(s):
 
 
 def google_sign_in(s, original, cancel_first=False):
-    s.tap("Sign up with Google")
+    stable_click(s.device(packageName=PACKAGE,text="Sign up with Google"))
     account=s.device(packageName="com.google.android.gms",text=original["email"])
     assert account.wait(timeout=15),"Original account unavailable in Google chooser"
     if cancel_first:
         s.back();s.wait("Sign up with Google");s.dump()
         assert not s.nodes(**{"class":"android.widget.ProgressBar"})
         s.record("google_cancel","Cancelling One Tap returns to usable login")
-        s.tap("Sign up with Google")
+        stable_click(s.device(packageName=PACKAGE,text="Sign up with Google"))
         assert account.wait(timeout=15)
     stable_click(account)
     deadline=time.monotonic()+25

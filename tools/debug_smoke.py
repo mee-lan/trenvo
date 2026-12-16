@@ -88,8 +88,27 @@ class Smoke:
         assert re.fullmatch(r"[A-Za-z0-9 ._@+-]*", value), "Use simple QA input only"
         old = node.get("text", "")
         if self.device is not None:
-            self.click(node)
-            self.device(packageName=PACKAGE,className="android.widget.EditText",focused=True).set_text(value)
+            x1,y1,x2,y2 = self.bounds(node)
+            matches = list(self.device(packageName=PACKAGE,className="android.widget.EditText",text=old))
+            assert matches, "Editable QA field is unavailable"
+            def distance(target):
+                b = target.info["bounds"]
+                return abs(b["left"]+b["right"]-x1-x2)+abs(b["top"]+b["bottom"]-y1-y2)
+            target = min(matches,key=distance)
+            previous = None
+            stable = 0
+            for _ in range(16):
+                bounds = target.info["bounds"]
+                stable = stable+1 if bounds == previous else 0
+                if stable >= 3:
+                    break
+                previous = bounds
+                time.sleep(.25)
+            assert stable >= 3, "Editable QA field did not settle"
+            target.click()
+            focused = self.device(packageName=PACKAGE,className="android.widget.EditText",focused=True)
+            assert focused.wait(timeout=3), "Editable QA field did not receive focus"
+            focused.set_text(value)
             time.sleep(.4)
             self.root = None
             return
