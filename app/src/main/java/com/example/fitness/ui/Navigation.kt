@@ -45,7 +45,11 @@ fun NavGraph(
 
     Log.d("USER_FRONTEND", "user ${user} workout: ${workout.value}: ")
 
-    LaunchedEffect(user) {
+    LaunchedEffect(user?.userId) {
+        navController.navigate(if (user == null) "login" else "home") {
+            popUpTo(navController.graph.id) { inclusive = false }
+            launchSingleTop = true
+        }
         user?.let {
             userRepo.addNewUserToLocalDb() // insert if new
             workoutRepo.addWorkoutsFromRemoteToLocal() // sync workouts safely
@@ -54,7 +58,7 @@ fun NavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = if (user != null) "home" else "login",
+        startDestination = "login",
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),

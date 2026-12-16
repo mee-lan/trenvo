@@ -176,11 +176,6 @@ fun HomeScreen(
         onLogOutClick = {
             coroutineScope.launch {
                 viewModel.signOut()
-                navController.navigate("login") {
-                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
-                    launchSingleTop = true
-                }
-                viewModel.clearData()
             }
 
         }

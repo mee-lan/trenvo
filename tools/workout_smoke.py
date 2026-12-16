@@ -29,8 +29,8 @@ def add_catalog_exercise(s, name):
     s.click(min(buttons,key=lambda n:(s.bounds(n)[2]-s.bounds(n)[0])*(s.bounds(n)[3]-s.bounds(n)[1])))
 
 
-def fill_sets(s):
-    for i in range(6):
+def fill_sets(s, count=6):
+    for i in range(count):
         for attempt in range(8):
             s.hide_keyboard();s.dump()
             zero=[n for n in editors(s) if n.get("text")=="0"
@@ -49,7 +49,7 @@ def fill_sets(s):
         rep=s.nodes(text=reps,**{"class":"android.widget.EditText"})[0]
         y=(s.bounds(rep)[1]+s.bounds(rep)[3])//2
         button=[n for n in s.nodes(**{"class":"android.widget.Button"}) if abs((s.bounds(n)[1]+s.bounds(n)[3])//2-y)<15][0]
-        s.click(button);s.wait(f"{i+1}/6 Sets Completed")
+        s.click(button);s.wait(f"{i+1}/{count} Sets Completed")
         if i in (2,5):
             for attempt in range(5):
                 s.dump()
@@ -59,7 +59,7 @@ def fill_sets(s):
                 s.swipe()
             assert note,"Notes field not found"
             s.field(note[0],"QA auto note");s.hide_keyboard()
-    s.record("set_entry","Six rep/weight values entered; decimal weights and UI completion counters checked")
+    s.record("set_entry",f"{count} rep/weight values entered; decimal weights and UI completion counters checked")
 
 
 def verify_database(s, run, path):
@@ -92,7 +92,8 @@ def run_workflow(s):
     s.field(editors(s)[0],run["workout"]);s.hide_keyboard();s.dump()
     s.field(editors(s)[-1],"Bench Press");s.hide_keyboard();s.wait("Bench Press")
     assert not s.has("Lat Pull Down")
-    s.field(editors(s)[-1],"");s.hide_keyboard();s.wait("Lat Pull Down")
+    s.field(editors(s)[-1],"");s.hide_keyboard();s.find("Lat Pull Down",scrolls=14)
+    s.find("Workout Name",scrolls=14,up=False);s.dump()
     s.record("exercise_search","Filtering and clearing the catalog search work")
     s.field(editors(s)[-1],"Bench Press");s.hide_keyboard();s.wait("Bench Press")
     add_catalog_exercise(s,"Bench Press");s.wait("Selected Workout");s.dump()

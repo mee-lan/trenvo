@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import re
+import shlex
 import sqlite3
 import subprocess
 import tarfile
@@ -38,7 +39,7 @@ class Smoke:
         return subprocess.check_output(self.adb + list(args), timeout=timeout)
 
     def shell(self, *args):
-        return self.call("shell", *map(str, args)).decode(errors="replace")
+        return self.call("shell", shlex.join(map(str, args))).decode(errors="replace")
 
     def dump(self):
         for _ in range(3):
@@ -84,7 +85,7 @@ class Smoke:
     def field(self, node, value):
         assert node.get("class") == "android.widget.EditText"
         value = str(value)
-        assert re.fullmatch(r"[A-Za-z0-9 ._-]*", value), "Use simple QA input only"
+        assert re.fullmatch(r"[A-Za-z0-9 ._@+-]*", value), "Use simple QA input only"
         old = node.get("text", "")
         if self.device is not None:
             self.click(node)
@@ -112,8 +113,12 @@ class Smoke:
     def wait(self,text,timeout=15):
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline:
-            self.dump()
-            if self.has(text):return self.nodes(text=text)[0]
+            try:
+                self.dump()
+                if self.has(text):return self.nodes(text=text)[0]
+            except AssertionError as error:
+                if not str(error).startswith("Trenvo is not visible"):
+                    raise
             time.sleep(.3)
         raise AssertionError("Timed out waiting for "+text)
 

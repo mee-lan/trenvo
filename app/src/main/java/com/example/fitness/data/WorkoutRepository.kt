@@ -12,6 +12,7 @@ import com.example.fitness.model.Workout
 import com.example.fitness.ui.model.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.toObjects
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.tasks.await
 import java.time.DayOfWeek
 import java.time.Instant
@@ -58,10 +60,15 @@ class WorkoutRepository @Inject constructor(
         if (userId != null && workout != null) {
 
             try {
-                db.collection("users").document(userId)
+                val reference = db.collection("users").document(userId)
                     .collection("workouts")
-                    .add(workout)
-                    .await()
+                    .document()
+                reference.set(workout).addOnFailureListener { error ->
+                    Log.e("USER", "Error syncing workout", error)
+                }
+                // Wait for the durable local cache, not the server acknowledgement.
+                // Firestore's persistent write queue uploads this when connectivity returns.
+                reference.get(Source.CACHE).await()
             } catch (e: Exception) {
                 Log.e("USER", "Error adding workout", e)
             }
@@ -195,19 +202,13 @@ class WorkoutRepository @Inject constructor(
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun getCustomWorkouts(): Flow<List<Exercise>> = flow{
-        val uid = currentUserId.first()  // suspend until currentUserId emits
-        if (uid.isNullOrEmpty()) emit(emptyList())
-        else {
-            val res = roomdb.customExerciseDao()
+    fun getCustomWorkouts(): Flow<List<Exercise>> = currentUserId.flatMapLatest { uid ->
+        if (uid.isNullOrEmpty()) flowOf(emptyList())
+        else roomdb.customExerciseDao()
                 .getAllCustomExercises(uid)
                 .map { convertCustomExerciseEntityToExerciseModel(it) }
                 .distinctUntilChanged()
-            emitAll(
-                res
-            )
-            Log.d("CUSTOM_WORKOUTS", "emitted $res" )
-        }
+                .onStart { emit(emptyList()) }
     }
 
 

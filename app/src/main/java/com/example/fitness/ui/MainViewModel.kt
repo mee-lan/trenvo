@@ -502,36 +502,27 @@ open class MainViewModel @Inject constructor(
         duration: String,
         isCompleted: Boolean
     ) {
-        _screenState.value= ScreenState.Loading
+        if (_screenState.value == ScreenState.Loading) return
+        val user = user.value ?: return
+        val workout = _currentWorkout.value ?: return
+        _screenState.value = ScreenState.Loading
 
-        val user = user.value
-        if (user == null) return
-
-        val snapshot =
-            _currentWorkout.value?.copy(
+        try {
+            val snapshot = workout.copy(
                 duration = duration,
                 isCompleted = isCompleted,
                 hasStarted = false
             )
-        if (snapshot != null) {
             val workoutId = workoutRepository.addWorkoutLocal(
                 workout = snapshot, userId = user.userId
             )
-            _currentWorkout.update { workout ->
-                workout?.copy(id = workoutId)
-            }
             workoutRepository.addWorkoutRemote(
-                workout = _currentWorkout.value
+                workout = snapshot.copy(id = workoutId)
             )
+            _currentWorkout.value = null
+        } finally {
+            _screenState.value = ScreenState.Idle
         }
-        Log.d("WORKOUT_COMPLETE", "onWorkoutComplete: ${snapshot.toString()}")
-
-        _currentWorkout.value=null
-
-        _screenState.value= ScreenState.Idle
-
-
-
     }
 
     suspend fun deleteWorkout(workoutId: Long?) {
@@ -567,6 +558,10 @@ open class MainViewModel @Inject constructor(
 
     suspend fun signOut() {
         _screenState.value= ScreenState.Loading
+        clearData()
+        _searchText.value = ""
+        _searchQuery.value = ""
+        resetAuthState()
         Firebase.auth.signOut()
         _screenState.value= ScreenState.Idle
 

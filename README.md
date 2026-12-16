@@ -103,14 +103,15 @@ app/src/main/java/com/example/fitness/
 
 ## 🧪 Testing
 
-The Gradle unit and instrumented test folders currently contain generated example
-tests. Use the ADB functional smoke test below for workout flows, and verify
-authentication and cloud synchronization separately before distributing an APK.
+The project includes generated example tests, ADB functional regression scripts,
+and a live Firestore integration test in `CloudRoundTripTest`. The integration
+test requires an authenticated debug app and explicit QA record arguments; it is
+not a standalone fresh-install test.
 
 Run tests:
 ```bash
 ./gradlew test              # Unit tests
-./gradlew connectedAndroidTest  # Instrumented tests
+./gradlew :app:assembleDebugAndroidTest # Build the live integration test APK
 ./gradlew :app:lintRelease     # Release static analysis
 ```
 
@@ -130,8 +131,39 @@ The test backs up the app privately, creates one uniquely named QA workout and
 custom exercise, tests search, six sets, decimal weights, notes, history, and
 restart persistence, and verifies that existing database rows remain unchanged.
 It leaves the QA records for review. Results and snapshots stay in the private
-output directory. Google sign-in prompts, account switching, offline sync, and
-release-certificate authentication require separate checks.
+output directory.
+
+For authentication, account separation, offline saving and an in-place debug
+reinstall, use [`tools/extended_smoke.py`](tools/extended_smoke.py). Build both
+debug APKs first and sign them with the same debug certificate. Run the workout
+smoke test first so the original account has a QA custom exercise to check for
+cross-account leakage.
+
+```bash
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintRelease
+python tools/extended_smoke.py \
+  --adb /path/to/Android/Sdk/platform-tools/adb \
+  --serial DEVICE_SERIAL \
+  --output /private/path/outside-this-checkout/new-extended-run \
+  --apk /private/path/app-debug.apk \
+  --test-apk /private/path/app-debug-androidTest.apk \
+  --original-account /private/path/original-account.json \
+  --fixture /private/path/qa-account.json
+```
+
+Keep both account files outside the checkout. `original-account.json` contains
+`uid` and `email`; `qa-account.json` contains `email` and `password` for an existing,
+dedicated test account. Never put a personal password in the fixture or shell
+arguments. The original Google account must be available in the phone's chooser.
+Start signed in to that account, on USB, unlocked, with Wi-Fi on and cellular data
+off. The script restores Wi-Fi after offline tests and retains uniquely named QA
+records. It does not clear app data. Private backups and logs remain outside Git.
+
+The live integration test queries Firestore with `Source.SERVER` and checks the
+original account UID, final duration, completion flags, notes and exact set values.
+A cached result does not count as a cloud pass. Backend access failures are test
+failures even if local saving succeeds. Release-certificate Google sign-in and
+fresh installation of the signed release still need separate verification.
 
 ## 📦 Build Variants
 

@@ -1,9 +1,12 @@
 package com.example.fitness.model
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.PropertyName
 
 data class Workout(
     val id: Long =0,
+    @get:PropertyName("completed")
+    @field:PropertyName("completed")
     val isCompleted: Boolean =false,
     val name: String = "",
     val exercises: List<Exercise> = emptyList(),
@@ -28,5 +31,7 @@ data class WorkoutSet(
     val setNumber: Int = 0,
     val reps: Int = 0,
     val weight: Float =0.0f,
+    @get:PropertyName("completed")
+    @field:PropertyName("completed")
     val isCompleted:Boolean = false
 )
