@@ -103,9 +103,9 @@ app/src/main/java/com/example/fitness/
 
 ## 🧪 Testing
 
-The repository currently contains the generated example unit and instrumented tests.
-They do not cover the workout or authentication flows. Check these manually on a
-device or emulator before distributing an APK.
+The Gradle unit and instrumented test folders currently contain generated example
+tests. Use the ADB functional smoke test below for workout flows, and verify
+authentication and cloud synchronization separately before distributing an APK.
 
 Run tests:
 ```bash
@@ -113,6 +113,25 @@ Run tests:
 ./gradlew connectedAndroidTest  # Instrumented tests
 ./gradlew :app:lintRelease     # Release static analysis
 ```
+
+An ADB-driven functional smoke test is available in
+[`tools/workout_smoke.py`](tools/workout_smoke.py). With Python 3.12+, install
+`tools/smoke-requirements.txt` in a virtual environment, then run:
+
+```bash
+python tools/workout_smoke.py \
+  --adb /path/to/Android/Sdk/platform-tools/adb \
+  --serial DEVICE_SERIAL \
+  --output /private/path/outside-this-checkout/new-test-run
+```
+
+The phone must be unlocked with the debug app signed in and no active workout.
+The test backs up the app privately, creates one uniquely named QA workout and
+custom exercise, tests search, six sets, decimal weights, notes, history, and
+restart persistence, and verifies that existing database rows remain unchanged.
+It leaves the QA records for review. Results and snapshots stay in the private
+output directory. Google sign-in prompts, account switching, offline sync, and
+release-certificate authentication require separate checks.
 
 ## 📦 Build Variants
 

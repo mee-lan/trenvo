@@ -479,7 +479,7 @@ fun ActiveWorkoutCard(
 
                 ) {
                     Text(
-                        "Chest",
+                        exercise.type,
                         modifier = Modifier.padding(horizontal = SmallPadding),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary
