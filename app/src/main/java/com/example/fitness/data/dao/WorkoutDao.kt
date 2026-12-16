@@ -45,6 +45,7 @@ interface WorkoutDao {
 
     }
 
+    @Transaction
     @Query("SELECT * FROM workouts where userId=:userId and workoutId=:workoutId")
     suspend fun getWorkoutById(workoutId:Long,userId:String): WorkoutWithExercises?
 
@@ -52,10 +53,13 @@ interface WorkoutDao {
 //    @Query("select * from workouts where userId=:userId order by dateTime desc LIMIT 5")
 //    suspend fun getRecentWorkouts(userId:String):List<WorkoutWithExercises>?
 
+    // Relation reads must share one snapshot while cloud imports insert rows.
+    @Transaction
     @Query("select * from workouts where userId=:userId order by dateTime desc LIMIT 5")
     fun getRecentWorkouts(userId:String): Flow<List<WorkoutWithExercises>>
 
 
+    @Transaction
     @Query("""
     SELECT * FROM workouts where userId=:userId
     and dateTime BETWEEN :startDate AND :endDate order by dateTime desc
@@ -70,6 +74,7 @@ interface WorkoutDao {
     @Query("delete from workouts where userId=:userId and workoutId=:workoutId")
     suspend fun deleteWorkoutById(workoutId: Long,userId: String):Int //Int here means number of rows affected so if deleted it should be >0 if failed it is 0
 
+    @Transaction
     @Query("select * from workouts where userId=:userId order by dateTime desc ")
     fun getAllWorkouts(userId: String):Flow<List<WorkoutWithExercises>>
 

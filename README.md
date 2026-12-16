@@ -108,6 +108,10 @@ and a live Firestore integration test in `CloudRoundTripTest`. The integration
 test requires an authenticated debug app and explicit QA record arguments; it is
 not a standalone fresh-install test.
 
+`WorkoutRelationReadTest` checks concurrent workout imports and relation reads
+using a separate temporary Room database. It does not use Firebase or the app's
+existing workout database.
+
 Run tests:
 ```bash
 ./gradlew test              # Unit tests
