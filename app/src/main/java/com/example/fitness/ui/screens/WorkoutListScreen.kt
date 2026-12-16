@@ -1,5 +1,6 @@
 package com.example.fitness.ui.screens
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.fitness.model.Workout
-import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.MainViewModel
 import com.example.fitness.ui.model.CardData
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.Gray
@@ -55,12 +56,12 @@ import com.example.fitness.ui.theme.LargePadding
 import com.example.fitness.ui.theme.MediumPadding
 import com.example.fitness.ui.theme.SmallPadding
 import com.example.fitness.ui.theme.TinyPadding
-import java.time.Duration
 import java.util.Locale
 
+@SuppressLint("DefaultLocale")
 @Composable
 fun WorkoutListScreen(
-    viewModel: HomeScreenViewModel,
+    viewModel: MainViewModel,
     navController: NavController
 ) {
 
@@ -70,7 +71,6 @@ fun WorkoutListScreen(
     val completedWorkouts = allWorkouts.value?.count { it.isCompleted } ?: 0
 
     val totalTimeInSeconds = allWorkouts.value
-        ?.filter { it.isCompleted }
         ?.sumOf { workout ->
             val parts = workout.duration.split(":")
             val minutes = parts.getOrNull(0)?.toIntOrNull() ?: 0
@@ -95,6 +95,7 @@ fun WorkoutListScreen(
                 }
             }
         } ?: 0
+    val totalKiloVolumeRounded=String.format("%.2f",totalKiloVolume)
 
     val cardData = listOf(
         CardData(
@@ -108,14 +109,16 @@ fun WorkoutListScreen(
             icon = Icons.Default.Man
         ),
         CardData(
-            mainText = "${totalKiloVolume}K",
+            mainText = "${totalKiloVolumeRounded}K",
             bodyText = "Total Volume",
             icon = Icons.Default.ChangeHistory
         )
     )
 
     WorkoutListScreenContent(
-        onBackButtonClick = {},
+        onBackButtonClick = {
+            navController.popBackStack()
+        },
         workouts = allWorkouts.value ?: emptyList(),
         onCardClick = { index ->
 
@@ -201,6 +204,7 @@ fun WorkoutListScreenContent(
         ) {
 
             item {
+                Spacer(Modifier.height(MediumPadding))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -208,7 +212,7 @@ fun WorkoutListScreenContent(
 
                     cardData.forEach { card ->
                         Card(
-                            modifier = Modifier.size(height = 150.dp, width = 100.dp)
+                            modifier = Modifier.size(height = 150.dp, width = 90.dp)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,

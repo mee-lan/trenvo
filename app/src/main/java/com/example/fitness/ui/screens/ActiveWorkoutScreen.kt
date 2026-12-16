@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -65,9 +67,11 @@ import androidx.navigation.NavController
 import com.example.fitness.model.Exercise
 import com.example.fitness.model.Workout
 import com.example.fitness.model.WorkoutSet
-import com.example.fitness.ui.HomeScreenViewModel
+import com.example.fitness.ui.MainViewModel
 import com.example.fitness.ui.data.exercises
+import com.example.fitness.ui.model.ScreenState
 import com.example.fitness.ui.theme.ExtraLargePadding
+import com.example.fitness.ui.theme.ExtraLargeSize
 import com.example.fitness.ui.theme.FitnessTheme
 import com.example.fitness.ui.theme.LargePadding
 import com.example.fitness.ui.theme.LargeSize
@@ -85,10 +89,12 @@ import java.time.ZoneId
 
 @Composable
 fun ActiveWorkoutScreen(
-    viewModel: HomeScreenViewModel,
+    viewModel: MainViewModel,
     navController: NavController
 ) {
     val workoutState = viewModel.currentWorkout.collectAsState()
+
+    val screenState = viewModel.screenState.collectAsState()
 
     val totalSets  = workoutState.value?.exercises?.sumOf { it.noOfSets } ?: 0
 
@@ -114,14 +120,14 @@ fun ActiveWorkoutScreen(
         },
         onWorkoutComplete = {duration->
             coroutineScope.launch {
-                viewModel.onWorkoutComplete(duration,isCompleted)
-            }
+                viewModel.onWorkoutComplete(duration, isCompleted)
 
-            navController.navigate("home"){
-                popUpTo("home"){
-                    inclusive=false
+                navController.navigate("home") {
+                    popUpTo("home") {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
                 }
-                launchSingleTop=true
             }
 
         },
@@ -145,8 +151,23 @@ fun ActiveWorkoutScreen(
         },
         onAddNewExercise = {
             navController.popBackStack()
+        },
+        onUpdateNote = {
+            note,exerciseIndex->
+            viewModel.updateExerciseNote(note,exerciseIndex)
         }
     )
+
+    if (screenState.value is ScreenState.Loading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.4f)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(ExtraLargeSize))
+        }
+    }
 
 }
 
@@ -160,6 +181,7 @@ fun ActiveWorkoutScreenContent(
     onDeleteSet : (Int)->Unit,
     onUpdateWeight : (Float?,Int,Int)->Unit,
     onUpdateReps : (Int?,Int,Int)->Unit,
+    onUpdateNote : (String,Int)->Unit,
     workout: Workout,
     totalSets:Int,
     completedSets:Int,
@@ -299,6 +321,9 @@ fun ActiveWorkoutScreenContent(
                     },
                     onCompleteSet = {setIndex->
                         onSetComplete(setIndex,index)
+                    },
+                    onUpdateNote = {note->
+                        onUpdateNote(note,index)
                     }
 
                 )
@@ -417,7 +442,9 @@ fun ActiveWorkoutCard(
     onDeleteSet: ()-> Unit,
     onUpdateReps : (Int?,Int)->Unit,
     onUpdateWeight : (Float?,Int)->Unit,
-    onCompleteSet: (Int)->Unit
+    onCompleteSet: (Int)->Unit,
+    onUpdateNote : (String)->Unit
+
 //    sets:Int
 ) {
 
@@ -452,7 +479,7 @@ fun ActiveWorkoutCard(
 
                 ) {
                     Text(
-                        "Chest",
+                        exercise.type,
                         modifier = Modifier.padding(horizontal = SmallPadding),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary
@@ -514,6 +541,13 @@ fun ActiveWorkoutCard(
                 )
             }
 
+            AddNotes(
+                onUpdateNote = { note ->
+                    onUpdateNote(note)
+                },
+                note = exercise.note
+            )
+
 
             Spacer(Modifier.height(MediumPadding))
 
@@ -526,6 +560,46 @@ fun ActiveWorkoutCard(
         }
 
     }
+}
+
+@Composable
+fun AddNotes(
+    onUpdateNote : (String)->Unit,
+    note:String,
+) {
+    var notesText by remember { mutableStateOf(note) }
+    Text(
+        text = "Notes:",
+        textAlign = TextAlign.Start,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth(0.9f)
+    )
+
+    Spacer(Modifier.height(SmallPadding))
+
+    TextField(
+        value = notesText,
+        onValueChange = {
+                    notesText = it
+                    onUpdateNote(it)
+        },
+        placeholder = {
+            Text(
+                text = "Add any note...",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall
+            )
+        },
+        shape = MaterialTheme.shapes.large,
+        textStyle = MaterialTheme.typography.bodyMedium,
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth(0.9f)
+//                modifier = Modifier.weight(0.25f).padding(TinyPadding)
+    )
 }
 
 @Composable
@@ -672,7 +746,8 @@ private fun PreviewActiveWorkout() {
             totalSets = 9,
             completedSets = 6,
             onSetComplete = {a,b->},
-            onAddNewExercise = {}
+            onAddNewExercise = {},
+            onUpdateNote = {a,b->}
         )
 
     }

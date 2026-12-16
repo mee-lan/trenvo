@@ -1,5 +1,7 @@
 *.iml
 .gradle
+.kotlin/
+__pycache__/
 /local.properties
 /.idea/caches
 /.idea/libraries
@@ -15,3 +17,9 @@
 local.properties
 .idea
 google-services.json
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+*.apk
+*.aab

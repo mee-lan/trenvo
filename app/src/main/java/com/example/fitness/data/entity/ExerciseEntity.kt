@@ -3,6 +3,7 @@ package com.example.fitness.data.entity
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 
 @Entity(tableName = "exercises", foreignKeys = [ForeignKey(
@@ -17,5 +18,7 @@ data class ExerciseEntity(
     val workoutOwnerId: Long=0, // foreign key to WorkoutEntity
     val name: String,
     val type: String,
-    val noOfSets: Int
+    val noOfSets: Int,
+    val note:String
 )
+
